@@ -31,11 +31,11 @@ body {
   --palette-bg: #0c0e10;
   --palette-border: #3b3d40;
   --palette-radius: 12px;
-  
+
   /* Selection Colors */
   --row-hover-bg: #202226;
   --row-radius: 8px;
-  
+
   /* Text & Muting */
   --text-primary: #e4e4e7;
   --text-muted: #adadb8;
@@ -203,7 +203,7 @@ body {
   .floating-palette { width: min(720px, calc(100% - 32px)); }
   .permission-palette { width: min(400px, calc(100% - 24px)); max-height: calc(100dvh - 16px); }
   .floating-palette .input-container { height: 56px; }
-  .floating-palette .palette-input { font-size: 16px; }
+  .floating-palette .palette-input { font-size: 20px; }
   .floating-palette:focus-within { border-color: var(--ui-accent); }
   @media (max-width: 220px) {
     .floating-palette .zoom-chip { display: none; }
@@ -217,7 +217,7 @@ body {
   .site-info-btn:hover, .site-info-btn.open { color: var(--text-primary); background: #2b2a33; }
   .site-info-btn.insecure { color: #e0a64a; }
   .site-info-btn:focus-visible { outline: 2px solid #8f8f9d; }
-  .zoom-chip { flex: none; color: var(--text-muted); background: transparent; border: none; font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 6px; margin-left: 8px; border-radius: 4px; cursor: pointer; }
+  .zoom-chip { flex: none; color: var(--text-muted); background: transparent; border: none; font-size: 14px; font-variant-numeric: tabular-nums; padding: 2px 6px; margin-left: 8px; border-radius: 4px; cursor: pointer; }
   .zoom-chip:hover { color: var(--text-primary); background: #2b2a33; }
   .zoom-chip:focus-visible { outline: 2px solid #8f8f9d; }
   .site-info-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #c4c4cc; overflow-wrap: anywhere; }
@@ -256,7 +256,7 @@ body {
   .palette-input::placeholder { color: var(--text-muted); opacity: 1; }
   .palette-input::selection { color: #1c1b22; background: #c4d7f5; }
   .suggestion-icon, .suggestion-domain { color: var(--text-muted); }
-  .suggestion-title { color: #c4c4cc; font-size: 14px; font-weight: 400; }
+  .suggestion-title { color: #c4c4cc; font-size: 17px; font-weight: 400; }
 
   .input-container {
     position: relative;
