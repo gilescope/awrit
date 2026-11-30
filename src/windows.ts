@@ -992,13 +992,14 @@ export async function createWindowWithToolbar(
     if (terminal?.identity.profileLabel) {
       let asked = '';
       const look = () => {
-        if (content.webContents.isDestroyed()) return;
+        // The timer can outlive the tab: a closed window throws on any use of its page.
+        if (content.isDestroyed() || content.webContents.isDestroyed()) return;
         const url = content.webContents.getURL();
         if (url === asked) return;
         content.webContents
           .executeJavaScript('document.body ? document.body.innerText.slice(0, 4000) : ""')
           .then((text) => {
-            if (url === asked || typeof text !== 'string' || !wrongAccountPage(url, text)) return;
+            if (content.isDestroyed() || url === asked || typeof text !== 'string' || !wrongAccountPage(url, text)) return;
             asked = url;
             terminal.output.write(profileRequest('mismatch', url));
           })
