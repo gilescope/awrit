@@ -293,7 +293,11 @@ export function createInputHandler(
         // OPTIMIZED FOCUS: Only focus if not already focused
         // A popup is a real (invisible) window: focusing it would activate this app and take
         // the keyboard and mouse from the terminal. Its page has emulated focus instead.
-        if (view.focusedContent !== webContents && webContents !== view.popup?.window.webContents) {
+        // The view's own record is not enough: every tab of an owner shares Chromium's one
+        // focus, so another tab's page may hold it now, and Chromium drops keys sent to a
+        // page without it.
+        const lostFocus = view.focusedContent !== webContents || webContents.isFocused?.() === false;
+        if (lostFocus && webContents !== view.popup?.window.webContents) {
           webContents.focus();
           view.focusedContent = webContents;
         }
