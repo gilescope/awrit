@@ -26,7 +26,7 @@ import {
   registerPaintedContentFallback,
 } from './paint';
 import { sessionPromise } from './session';
-import { extensionsPromise, installedExtensionsPromise } from './extensions';
+import { extensionsFor } from './extensions';
 import { clearPlacements, paintInitialFrame } from './tty/kittyGraphics';
 import * as defaultOutput from './tty/output';
 import type { TerminalContext } from './terminal/context';
@@ -732,10 +732,7 @@ export async function createWindowWithToolbar(
 
     // Toolbar is lazy-loaded on first toggle of omnibox, find, or key-help
 
-    extensionsPromise.then((extensions) => {
-      if (extensions) extensions.addTab(content.webContents, content);
-    });
-    await installedExtensionsPromise;
+    (await extensionsFor(content.webContents.session))?.addTab(content.webContents, content);
 
     resetForFrameQuirk(content.webContents);
     startSuppression();

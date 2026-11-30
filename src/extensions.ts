@@ -1,32 +1,35 @@
+import type { Session } from 'electron';
 import { installExtension } from 'electron-chrome-web-store';
-import { sessionPromise } from './session';
 import { ElectronChromeExtensions } from 'electron-chrome-extensions';
 import path from 'node:path';
+import { extensionIds } from './extensionIds';
 
-const CHROME_WEB_STORE_EXTENSIONS: string[] = [
-  // uBlock Origin Lite
-  // 'ddkjiahejlhfcafbddmgiahcphecmpfh',
-];
+const ids = extensionIds();
+const loaded = new WeakMap<Session, Promise<ElectronChromeExtensions | null>>();
 
-const hasExtensions = CHROME_WEB_STORE_EXTENSIONS.length > 0;
-
-// Only initialize the extensions system if there are actually extensions to load.
-// ElectronChromeExtensions spins up additional IPC handlers and intercepts web requests,
-// so skipping it when unused saves memory and startup time.
-export const extensionsPromise: Promise<ElectronChromeExtensions | null> = hasExtensions
-  ? sessionPromise.then((session) => {
-      return new ElectronChromeExtensions({
+/**
+ * The extensions of a profile's session, installed from the store on first use; null when
+ * none are asked for. ElectronChromeExtensions adds IPC handlers and intercepts web
+ * requests, so a setup without extensions never creates it.
+ */
+export function extensionsFor(session: Session): Promise<ElectronChromeExtensions | null> {
+  if (ids.length === 0) return Promise.resolve(null);
+  let pending = loaded.get(session);
+  if (!pending) {
+    pending = (async () => {
+      const extensions = new ElectronChromeExtensions({
         session,
         license: 'GPL-3.0',
         modulePath: path.join(__dirname, '../node_modules/electron-chrome-extensions'),
       });
-    })
-  : Promise.resolve(null);
-
-export const installedExtensionsPromise: Promise<PromiseSettledResult<any>[]> = hasExtensions
-  ? sessionPromise.then((session) =>
-      Promise.allSettled(
-        CHROME_WEB_STORE_EXTENSIONS.map((id) => installExtension(id, { session })),
-      ),
-    )
-  : Promise.resolve([]);
+      const results = await Promise.allSettled(ids.map((id) => installExtension(id, { session })));
+      results.forEach((result, i) => {
+        if (result.status === 'rejected')
+          console.error(`[extensions] ${ids[i]} did not load: ${result.reason}`);
+      });
+      return extensions;
+    })();
+    loaded.set(session, pending);
+  }
+  return pending;
+}
