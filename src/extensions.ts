@@ -45,6 +45,10 @@ export function extensionsFor(session: Session): Promise<ElectronChromeExtension
           return [tab.webContents, tab.window];
         },
         createWindow: async (details) => openInActiveTab(session, details.url).window,
+        // The tab is the user's pane: an extension that closes "its" tab or window (a
+        // pop-up tidying up after itself) must not take the pane's page with it.
+        removeTab: () => {},
+        removeWindow: async () => {},
       });
       const results = await Promise.allSettled(ids.map((id) => installExtension(id, { session })));
       results.forEach((result, i) => {

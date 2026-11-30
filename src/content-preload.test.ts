@@ -83,3 +83,26 @@ test('page writeText reaches the terminal only during a real user gesture', () =
   message({ source: window, data });
   expect(sent).toEqual([['awrit:copy-to-clipboard', 'copied']]);
 });
+
+test('a page cannot close its own pane', () => {
+  let injected = '';
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: { send: () => {}, on: () => {} },
+      webFrame: { executeJavaScriptInIsolatedWorld: (_id: number, scripts: { code: string }[]) => {
+        injected = scripts[0].code;
+        return Promise.resolve();
+      } },
+    }),
+    window: { addEventListener: () => {} },
+    document: { addEventListener: () => {}, documentElement: null },
+    setInterval: () => 0,
+  });
+  let closed = false;
+  const page: any = { close: () => { closed = true; }, navigator: {}, document: { addEventListener: () => {} }, addEventListener: () => {} };
+  page.window = page;
+  vm.runInNewContext(injected, page);
+  page.close();
+  expect(closed).toBe(false);
+});
