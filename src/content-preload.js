@@ -159,14 +159,16 @@ try {
 // Input focus detection — must run regardless of contextBridge success
 // so vim keybinds are disabled when typing in input fields.
 let lastFocused = false;
-const updateFocus = () => {
-  const activeEl = document.activeElement;
+const updateFocus = (repeat) => {
+  // Into shadow roots: a field inside a web component reports its host as the active element.
+  let activeEl = document.activeElement;
+  while (activeEl?.shadowRoot?.activeElement) activeEl = activeEl.shadowRoot.activeElement;
   const isInput = !!(activeEl && (
     ['INPUT', 'TEXTAREA', 'SELECT', 'IFRAME', 'CANVAS'].includes(activeEl.tagName) ||
     activeEl.isContentEditable ||
     activeEl.getAttribute('role') === 'textbox'
   ));
-  if (isInput !== lastFocused) {
+  if (isInput !== lastFocused || repeat === true) {
     lastFocused = isInput;
     ipcRenderer.send('awrit:input-focus', isInput);
   }
@@ -175,4 +177,6 @@ const updateFocus = () => {
 window.addEventListener('focusin', updateFocus);
 window.addEventListener('focusout', updateFocus);
 window.addEventListener('load', updateFocus);
-setInterval(updateFocus, 1000);
+// Repeated, not only on change: the owner forgets the state when a navigation starts, and one
+// that never commits leaves this page, and its focused field, where they were.
+setInterval(() => updateFocus(true), 1000);
