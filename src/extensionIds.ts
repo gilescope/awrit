@@ -26,3 +26,9 @@ export function extensionButtons(
   }
   return buttons;
 }
+
+/** The address an extension asked to open (the first, if several), when it is one a tab may show. */
+export function extensionTabUrl(url: string | string[] | undefined): string | undefined {
+  const first = Array.isArray(url) ? url[0] : url;
+  return typeof first === 'string' && /^(https?|chrome-extension):\/\//.test(first) ? first : undefined;
+}

@@ -24,3 +24,14 @@ test('an extension with a pop-up gets a button named by its first word', () => {
     { id: 'b'.repeat(32), label: 'MetaMask', url: `chrome-extension://${'b'.repeat(32)}/home.html#x` },
   ]);
 });
+
+test('an extension may open web pages and its own pages in the tab, nothing else', () => {
+  const { extensionTabUrl } = require('./extensionIds');
+  const id = 'a'.repeat(32);
+  expect(extensionTabUrl('https://app.dashlane.com/#/login')).toBe('https://app.dashlane.com/#/login');
+  expect(extensionTabUrl(`chrome-extension://${id}/home.html`)).toBe(`chrome-extension://${id}/home.html`);
+  expect(extensionTabUrl([`chrome-extension://${id}/a.html`, 'https://b.example'])).toBe(`chrome-extension://${id}/a.html`);
+  for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'data:text/html,x', '', undefined, []]) {
+    expect(extensionTabUrl(bad as any)).toBeUndefined();
+  }
+});

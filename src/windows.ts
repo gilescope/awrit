@@ -26,7 +26,7 @@ import {
   registerPaintedContentFallback,
 } from './paint';
 import { sessionPromise } from './session';
-import { extensionsFor } from './extensions';
+import { extensionsFor, noteActiveTab } from './extensions';
 import { extensionButtons } from './extensionIds';
 import { clearPlacements, paintInitialFrame } from './tty/kittyGraphics';
 import * as defaultOutput from './tty/output';
@@ -734,6 +734,7 @@ export async function createWindowWithToolbar(
     // Toolbar is lazy-loaded on first toggle of omnibox, find, or key-help
 
     (await extensionsFor(content.webContents.session))?.addTab(content.webContents, content);
+    noteActiveTab(content.webContents, content);
 
     resetForFrameQuirk(content.webContents);
     startSuppression();
@@ -1980,6 +1981,7 @@ function setupToolbarIPC(
       const buttons = extensionButtons(contentContents.session.extensions.getAllExtensions());
       const button = buttons.find((candidate) => candidate.id === id);
       if (!button) return;
+      noteActiveTab(contentContents, view.content);
       view.startSuppression();
       contentContents.loadURL(button.url);
     },
