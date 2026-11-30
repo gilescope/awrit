@@ -277,6 +277,9 @@ export function createInputHandler(
         if (
           !view?.designMode &&
           !(view.keyHelpVisible && mods.length === 0) &&
+          // A pop-up takes the keys, and whether a field is focused is known only for the
+          // page under it: there, a letter is a letter. Modifier shortcuts still apply.
+          !(view.popup && mods.every((m) => m === 'shift')) &&
           !view.permissionPending &&
           !phoneTyping &&
           !androidLeaderPressed &&

@@ -195,6 +195,24 @@ describe('handleInput', () => {
     expect(contentWebContents.focus).toHaveBeenCalledTimes(0);
   });
 
+  // A sign-in pop-up ("Continue with Google") takes the keys, but whether a field is
+  // focused is only known for the page under it: plain letters must not be shortcuts there.
+  test('plain letters typed into a pop-up are never taken as shortcuts', () => {
+    const { view } = createView();
+    const popupContents = createWebContents();
+    view.popup = { window: { webContents: popupContents } };
+    view.inputFocused = false;
+    const taken = mock(() => true);
+    loadKeyBindings({ keybindings: { l: taken, gg: taken, p: taken, L: taken } });
+    const handler = createInputHandler(() => view, () => [view]);
+    for (const [code, modifiers] of [['l', []], ['g', []], ['p', []], ['L', ['shift']]] as const) {
+      handler.handleInput({ eventType: 'key', keyEvent: { code, modifiers: [...modifiers], down: true, isCharEvent: true } });
+    }
+    expect(popupContents.events.filter((e: any) => e.type === 'char').map((e: any) => e.keyCode)).toEqual(['l', 'g', 'p', 'L']);
+    expect(taken).toHaveBeenCalledTimes(0);
+    handler.dispose();
+  });
+
   test('recovers routing when the focused view pointer is lost', () => {
     const { view, contentWebContents } = createView();
     managedViews.push(view);
