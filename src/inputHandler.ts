@@ -297,8 +297,9 @@ export function createInputHandler(
         // A popup is a real (invisible) window: focusing it would activate this app and take
         // the keyboard and mouse from the terminal. Its page has emulated focus instead.
         // The view's own record is not enough: every tab of an owner shares Chromium's one
-        // focus, so another tab's page may hold it now, and Chromium drops keys sent to a
-        // page without it.
+        // focus, so another tab's page may hold it now. Letters went missing from fast
+        // typing before this check and not after; an offscreen page reports no focus even
+        // while it takes keys, so in practice this asks on every key.
         if (keyTrace.enabled && evt.keyEvent)
           keyTrace.record(evt.keyEvent, isToolbarActive ? 'toolbar' : 'page', { inputFocused: !!view.inputFocused, pageFocused: webContents.isFocused?.() !== false });
         const lostFocus = view.focusedContent !== webContents || webContents.isFocused?.() === false;
