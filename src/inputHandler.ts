@@ -1,3 +1,4 @@
+import { keyTrace } from './keyTrace';
 import { type PixelWheel, parsePixelWheel } from './pixelWheel';
 import { newSwipe, swipeSettings, swipeStep, swipeVertical } from './swipe';
 import { mouseTarget } from './topBar';
@@ -281,6 +282,8 @@ export function createInputHandler(
           !androidLeaderPressed &&
           handleKeyBinding(evt, view)
         ) {
+          if (keyTrace.enabled && evt.keyEvent)
+            keyTrace.record(evt.keyEvent, 'binding', { inputFocused: !!view.inputFocused, pageFocused: view.content.webContents.isFocused?.() !== false });
           return true;
         }
 
@@ -296,6 +299,8 @@ export function createInputHandler(
         // The view's own record is not enough: every tab of an owner shares Chromium's one
         // focus, so another tab's page may hold it now, and Chromium drops keys sent to a
         // page without it.
+        if (keyTrace.enabled && evt.keyEvent)
+          keyTrace.record(evt.keyEvent, isToolbarActive ? 'toolbar' : 'page', { inputFocused: !!view.inputFocused, pageFocused: webContents.isFocused?.() !== false });
         const lostFocus = view.focusedContent !== webContents || webContents.isFocused?.() === false;
         if (lostFocus && webContents !== view.popup?.window.webContents) {
           webContents.focus();
