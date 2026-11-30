@@ -7,10 +7,24 @@ type ZoomState = Record<string, number>;
 
 const zoomMap = new Map<string, number>();
 
+type Env = Record<string, string | undefined>;
+
+/** A zoom from the environment: between 0.5 and 3, anything else is 1. */
+function zoomSetting(raw: string | undefined): number {
+  const zoom = Number.parseFloat(raw ?? '');
+  return zoom >= 0.5 && zoom <= 3 ? zoom : 1;
+}
+
+/** `AWRIT_DEFAULT_ZOOM`: the zoom of a site that has none saved, for eyes that want bigger text. */
+export const defaultZoom = (env: Env = process.env) => zoomSetting(env.AWRIT_DEFAULT_ZOOM);
+
+/** `AWRIT_UI_ZOOM`: the zoom of awrit's own interface (the top bar, the address palette). */
+export const uiZoom = (env: Env = process.env) => zoomSetting(env.AWRIT_UI_ZOOM);
+
 const getZoomStateFile = () => path.join(getAppDataPath(), 'zoom-state.json');
 
 /**
- * Returns the cached zoom factor for an origin, or 1.0 as default.
+ * Returns the cached zoom factor for an origin, or `defaultZoom()`.
  * Falls back to reading the JSON file directly so the cache doesn't need
  * to be populated at startup — config.js writes directly to the file.
  */
@@ -21,9 +35,9 @@ export function getZoomFactor(origin: string): number {
   try {
     const data = fs.readFileSync(getZoomStateFile(), 'utf-8');
     const state: ZoomState = JSON.parse(data);
-    return state[origin] ?? 1.0;
+    return state[origin] ?? defaultZoom();
   } catch {
-    return 1.0;
+    return defaultZoom();
   }
 }
 

@@ -34,7 +34,7 @@ import { RendererRouter } from './ipc/rendererRouter';
 import { ShmGraphicBuffer, type WindowSize } from 'awrit-native-rs';
 import { getAllKeyBindings } from './keybindings';
 import { getZoomFactor } from './zoom-state';
-import { setZoomFactor, saveZoomState } from './zoom-state';
+import { setZoomFactor, saveZoomState, uiZoom } from './zoom-state';
 import { setupDragAndDrop } from './dragAndDropSetup';
 import { setupFileChooser } from './fileChooser';
 import { setupFolderPicker } from './folderPicker';
@@ -175,9 +175,9 @@ export const focusedView: {
   previous: null,
 };
 
-function resetForFrameQuirk(webContents: WebContents) {
+function resetForFrameQuirk(webContents: WebContents, zoom = 1) {
   webContents.once('did-frame-navigate', () => {
-    webContents.setZoomFactor(1);
+    webContents.setZoomFactor(zoom);
   });
 }
 
@@ -311,7 +311,7 @@ export async function createWindowWithToolbar(
       transparent: true,
       backgroundColor: '#00000000',
       webPreferences: {
-        zoomFactor: 1,
+        zoomFactor: uiZoom(),
         offscreen: true,
         nodeIntegration: false,
         contextIsolation: true,
@@ -716,12 +716,13 @@ export async function createWindowWithToolbar(
           `http://localhost:${TOOLBAR_PORT}?terminalScheme=${terminal?.identity.terminalScheme ?? 'dark'}&terminalBackground=${encodeURIComponent(terminal?.identity.terminalBackground ?? '')}`,
         );
       } else {
-        resetForFrameQuirk(toolbar.webContents);
+        resetForFrameQuirk(toolbar.webContents, uiZoom());
         toolbar.webContents.loadFile(path.join(assetDirectory, 'toolbar/index.html'), {
           query: {
             terminalScheme: terminal?.identity.terminalScheme ?? 'dark',
             terminalBackground: terminal?.identity.terminalBackground ?? '',
-            ...(barHeight ? { urlBar: 'top', barHeight: String(barHeight) } : {}),
+            // The toolbar lays the strip out in its own pixels, which the interface zoom scales.
+            ...(barHeight ? { urlBar: 'top', barHeight: String(Math.round(barHeight / uiZoom())) } : {}),
             ...(terminal?.identity.profileLabel ? { profileLabel: terminal.identity.profileLabel } : {}),
           },
         });

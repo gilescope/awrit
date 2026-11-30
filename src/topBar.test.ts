@@ -44,3 +44,8 @@ describe('mouseTarget', () => {
     expect(mouseTarget({ y: 900, barHeight: bar, popupOpen: true })).toBe('popup');
   });
 });
+
+test('the strip grows with the interface zoom', () => {
+  expect(topBarHeight({}, { AWRIT_URL_BAR: 'top', AWRIT_UI_ZOOM: '1.5' })).toBe(84);
+  expect(topBarHeight({}, { AWRIT_URL_BAR: '0', AWRIT_UI_ZOOM: '1.5' })).toBe(0);
+});
