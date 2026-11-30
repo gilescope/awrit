@@ -1,3 +1,4 @@
+import { createFrameInput } from './frameInput';
 import { keyTrace } from './keyTrace';
 import { type PixelWheel, parsePixelWheel } from './pixelWheel';
 import { newSwipe, swipeSettings, swipeStep, swipeVertical } from './swipe';
@@ -73,6 +74,24 @@ export function createInputHandler(
 
   function isSimpleMouseEvent(kind: unknown): kind is (typeof mouseEventTypes)[number] {
     return mouseEventTypes.includes(kind as (typeof mouseEventTypes)[number]);
+  }
+
+  // Mouse input for the page goes through the frame router, which hands an event over a
+  // cross-site frame to that frame: the page alone would swallow it.
+  const frameInputs = new WeakMap<object, ReturnType<typeof createFrameInput> | null>();
+  function sendMouse(view: WindowView, contents: Electron.WebContents, event: any): void {
+    if (contents !== view.content.webContents || view.adbMode) return contents.sendInputEvent(event);
+    let input = frameInputs.get(contents);
+    if (input === undefined) {
+      try {
+        input = createFrameInput(debuggerManager.acquire(contents), contents);
+      } catch {
+        input = null; // no debugger to be had: the page gets everything, as before
+      }
+      frameInputs.set(contents, input);
+    }
+    if (input) input.send(event);
+    else contents.sendInputEvent(event);
   }
 
   let lastUnlockTime = 0;
@@ -487,7 +506,7 @@ export function createInputHandler(
           // them) would only blur it.
           if (kind === 'scrollUp' || kind === 'scrollDown') swipeVertical(swipe);
           const [deltaX, deltaY] = [distance.dx / dpr, distance.dy / dpr];
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksX: deltaX / WHEEL_DELTA,
             wheelTicksY: deltaY / WHEEL_DELTA,
@@ -508,7 +527,7 @@ export function createInputHandler(
           swipeVertical(swipe);
           const sign = kind === 'scrollUp' ? 1 : -1;
           const deltaY = sign * (view.adbMode ? ADB_WHEEL_DELTA : WHEEL_DELTA);
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksY: sign,
             wheelTicksX: 0,
@@ -543,7 +562,7 @@ export function createInputHandler(
           }
           if (distance === NO_DISTANCE) return true;
 
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksY: 0,
             wheelTicksX: wheelDirection,
@@ -606,7 +625,7 @@ export function createInputHandler(
           }
         }
 
-        targetContents.sendInputEvent({
+        sendMouse(view, targetContents, {
           type: kind,
           x: adjustedX,
           y: adjustedY,
