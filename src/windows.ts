@@ -26,7 +26,7 @@ import {
   registerPaintedContentFallback,
 } from './paint';
 import { sessionPromise } from './session';
-import { extensionsFor, noteActiveTab } from './extensions';
+import { borrowedTabs, extensionsFor, noteActiveTab } from './extensions';
 import { extensionButtons } from './extensionIds';
 import { clearPlacements, paintInitialFrame } from './tty/kittyGraphics';
 import * as defaultOutput from './tty/output';
@@ -1850,6 +1850,10 @@ export async function createWindowWithToolbar(
     listen('awrit:open-external', onOpenExternal);
     listen('awrit:copy-to-clipboard', onCopyToClipboard);
     listen('awrit:go-back', onGoBack);
+    // window.close() from the page: only a tab an extension borrowed has anywhere to go.
+    listen('awrit:close-page', (event: IpcMainEvent) => {
+      if (event.sender === content.webContents) borrowedTabs.giveBack(content.webContents);
+    });
     listen('awrit:retry', onRetry);
     listen('awrit:input-focus', onInputFocus);
     listen('awrit:exit-design-mode', onExitDesignMode);
@@ -1982,6 +1986,7 @@ function setupToolbarIPC(
       const button = buttons.find((candidate) => candidate.id === id);
       if (!button) return;
       noteActiveTab(contentContents, view.content);
+      borrowedTabs.borrow(contentContents);
       view.startSuppression();
       contentContents.loadURL(button.url);
     },

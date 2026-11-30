@@ -100,9 +100,12 @@ test('a page cannot close its own pane', () => {
     setInterval: () => 0,
   });
   let closed = false;
-  const page: any = { close: () => { closed = true; }, navigator: {}, document: { addEventListener: () => {} }, addEventListener: () => {} };
+  const posted: any[] = [];
+  const page: any = { close: () => { closed = true; }, navigator: {}, document: { addEventListener: () => {} }, addEventListener: () => {}, postMessage: (m: any) => posted.push(m) };
   page.window = page;
   vm.runInNewContext(injected, page);
   page.close();
   expect(closed).toBe(false);
+  // The request is passed on: a tab an extension borrowed goes back to the user's page.
+  expect(posted).toEqual([{ type: 'awrit:close-page' }]);
 });

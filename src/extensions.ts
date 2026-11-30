@@ -3,11 +3,14 @@ import { installExtension } from 'electron-chrome-web-store';
 import { ElectronChromeExtensions } from 'electron-chrome-extensions';
 import path from 'node:path';
 import { extensionIds, extensionTabUrl } from './extensionIds';
+import { createReturnPoints } from './extensionReturn';
 
 const ids = extensionIds();
 const loaded = new WeakMap<Session, Promise<ElectronChromeExtensions | null>>();
 type Tab = { webContents: WebContents; window: BaseWindow };
 const active = new WeakMap<Session, Tab>();
+/** Tabs showing an extension's pages in place of the user's own. */
+export const borrowedTabs = createReturnPoints<WebContents>();
 
 /** The tab an extension's "open a tab" or "open a window" lands in: the one last used. */
 export function noteActiveTab(webContents: WebContents, window: BaseWindow): void {
@@ -21,7 +24,10 @@ function openInActiveTab(session: Session, url: string | string[] | undefined): 
   if (!tab || tab.window.isDestroyed() || tab.webContents.isDestroyed())
     throw new Error('No open tab for the extension to use');
   const address = extensionTabUrl(url);
-  if (address) void tab.webContents.loadURL(address).catch(() => {});
+  if (address) {
+    borrowedTabs.borrow(tab.webContents);
+    void tab.webContents.loadURL(address).catch(() => {});
+  }
   return tab;
 }
 
@@ -45,9 +51,9 @@ export function extensionsFor(session: Session): Promise<ElectronChromeExtension
           return [tab.webContents, tab.window];
         },
         createWindow: async (details) => openInActiveTab(session, details.url).window,
-        // The tab is the user's pane: an extension that closes "its" tab or window (a
-        // pop-up tidying up after itself) must not take the pane's page with it.
-        removeTab: () => {},
+        // The tab is the user's pane: an extension closing "its" tab hands the pane back
+        // to the page the user was on, and never takes the pane with it.
+        removeTab: (tab) => void borrowedTabs.giveBack(tab),
         removeWindow: async () => {},
       });
       const results = await Promise.allSettled(ids.map((id) => installExtension(id, { session })));

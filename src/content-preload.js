@@ -9,7 +9,9 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
           // A page may not close its pane, as a browser refuses window.close() to a tab no
           // script opened. An extension's pop-up, shown as the pane's page, closes itself
           // once it has opened what it wanted; the main process cannot veto that close.
-          window.close = () => {};
+          // The request is passed on instead: a tab an extension borrowed goes back to
+          // the user's page, any other tab ignores it.
+          window.close = () => window.postMessage({ type: 'awrit:close-page' }, '*');
 
           // Offscreen pages cannot reach the system clipboard. Report button
           // copies; the isolated world only accepts them during a real gesture.
@@ -101,6 +103,10 @@ document.addEventListener('copy', (event) => {
   const text = window.getSelection()?.toString();
   if (text) ipcRenderer.send('awrit:copy-to-clipboard', text);
 }, true);
+
+window.addEventListener('message', (event) => {
+  if (event.source === window && event.data?.type === 'awrit:close-page') ipcRenderer.send('awrit:close-page');
+});
 
 // The page can post this message itself, so it is honored only while the user's
 // own click or key is active: the same rule browsers apply to writeText.
