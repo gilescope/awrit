@@ -906,7 +906,7 @@ export function Toolbar() {
                         {item.title.startsWith('Go to ') ? item.title.slice(6) : item.title}
                       </span>
                       <Show when={!item.isSearch && !item.title.includes(item.url)}>
-                        <span class="suggestion-domain text-[13px] truncate">
+                        <span class="suggestion-domain text-[15px] truncate">
                           — {getDomain(item.url)}
                         </span>
                       </Show>
