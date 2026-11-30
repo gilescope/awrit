@@ -177,6 +177,24 @@ describe('handleInput', () => {
     expect(stderrWrite).not.toHaveBeenCalled();
   });
 
+  // Another tab of the same owner took Chromium's focus: this page still looks focused to
+  // its own view, and Chromium drops keys sent to an unfocused page.
+  test('a key refocuses a page that lost focus to another tab', () => {
+    const { view, contentWebContents } = createView();
+    focusedView.current = view;
+    contentWebContents.isFocused = mock(() => false);
+    handleInput({ eventType: 'key', keyEvent: { code: 'a', modifiers: [], down: true, isCharEvent: true } });
+    expect(contentWebContents.focus).toHaveBeenCalledTimes(1);
+  });
+
+  test('a key leaves a focused page alone', () => {
+    const { view, contentWebContents } = createView();
+    focusedView.current = view;
+    contentWebContents.isFocused = mock(() => true);
+    handleInput({ eventType: 'key', keyEvent: { code: 'a', modifiers: [], down: true, isCharEvent: true } });
+    expect(contentWebContents.focus).toHaveBeenCalledTimes(0);
+  });
+
   test('recovers routing when the focused view pointer is lost', () => {
     const { view, contentWebContents } = createView();
     managedViews.push(view);
