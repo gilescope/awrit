@@ -11,7 +11,7 @@ export function createTerminalContext(
   features: SupportedFeatures,
   sink: (data: string) => unknown,
   settings: PaneSettings,
-  identity: { sourceWindowId?: string; kittyWindowId?: string; terminalScheme?: 'light' | 'dark'; terminalBackground?: string } = {},
+  identity: { sourceWindowId?: string; kittyWindowId?: string; terminalScheme?: 'light' | 'dark'; terminalBackground?: string; profileLabel?: string } = {},
 ) {
   const output = createTerminalOutput(sink);
   const pending = new Map<number, ShmGraphicBuffer[]>();

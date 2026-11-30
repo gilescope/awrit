@@ -53,6 +53,7 @@ import { getAppDataPath } from './paths';
 import { initSessionWorkspace } from './session/workspace';
 import { readCodeSource, readCodeSnapshot } from './design/codeSource';
 import { getDisplayScale, scaleOverride } from './dpi';
+import { profileRequest, wrongAccountPage } from './profileSwitch';
 import { features } from './features';
 import { createCursorUpdater } from './tty/cursor';
 
@@ -569,7 +570,7 @@ export async function createWindowWithToolbar(
       content.webContents.executeJavaScript(`
       (function () {
         if (document.getElementById('awrit-custom-scrollbar')) return;
-        
+
         var scrollbar = document.createElement('div');
         scrollbar.id = 'awrit-custom-scrollbar';
         Object.assign(scrollbar.style, {
@@ -590,7 +591,7 @@ export async function createWindowWithToolbar(
         window.addEventListener('scroll', function () {
           // Toggle class for nested scrollbars (legacy instant behavior)
           document.documentElement.classList.add('awrit-scrolling');
-          
+
           // Smooth DOM scrollbar for root window
           var docHeight = document.documentElement.scrollHeight;
           var winHeight = window.innerHeight;
@@ -598,13 +599,13 @@ export async function createWindowWithToolbar(
             var heightRatio = winHeight / docHeight;
             var scrollbarHeight = Math.max(winHeight * heightRatio, 20);
             var scrollbarTop = (window.scrollY / (docHeight - winHeight)) * (winHeight - scrollbarHeight);
-            
+
             scrollbar.style.height = scrollbarHeight + 'px';
             scrollbar.style.transform = 'translateY(' + scrollbarTop + 'px)';
             scrollbar.style.transition = 'opacity 0.1s ease-in';
             scrollbar.style.opacity = '1';
           }
-          
+
           clearTimeout(t);
           t = setTimeout(function () {
             document.documentElement.classList.remove('awrit-scrolling');
@@ -721,6 +722,7 @@ export async function createWindowWithToolbar(
             terminalScheme: terminal?.identity.terminalScheme ?? 'dark',
             terminalBackground: terminal?.identity.terminalBackground ?? '',
             ...(barHeight ? { urlBar: 'top', barHeight: String(barHeight) } : {}),
+            ...(terminal?.identity.profileLabel ? { profileLabel: terminal.identity.profileLabel } : {}),
           },
         });
       }
@@ -986,6 +988,30 @@ export async function createWindowWithToolbar(
     content.webContents.on('did-finish-load', () => {
       stopSuppression(100);
     });
+
+    // A page its account cannot see: ask the terminal for it in the other profile. Asked
+    // once per address, and looked for twice, since such a page may draw itself late.
+    if (terminal?.identity.profileLabel) {
+      let asked = '';
+      const look = () => {
+        if (content.webContents.isDestroyed()) return;
+        const url = content.webContents.getURL();
+        if (url === asked) return;
+        content.webContents
+          .executeJavaScript('document.body ? document.body.innerText.slice(0, 4000) : ""')
+          .then((text) => {
+            if (url === asked || typeof text !== 'string' || !wrongAccountPage(url, text)) return;
+            asked = url;
+            terminal.output.write(profileRequest('mismatch', url));
+          })
+          .catch(() => {});
+      };
+      const lookSoon = () => {
+        for (const ms of [600, 2500]) setTimeout(look, ms).unref();
+      };
+      content.webContents.on('did-finish-load', lookSoon);
+      content.webContents.on('did-navigate-in-page', lookSoon);
+    }
 
     content.webContents.on('did-stop-loading', () => {
       stopSuppression(200);
@@ -1946,6 +1972,9 @@ function setupToolbarIPC(
     },
     'toolbar:navigate-refresh': () => {
       view.reload();
+    },
+    'toolbar:switch-profile': () => {
+      view.terminal?.output.write(profileRequest('switch', contentContents.getURL()));
     },
     'toolbar:navigate-to': (_e: any, url: string) => {
       view.startSuppression();

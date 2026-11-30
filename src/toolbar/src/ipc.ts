@@ -25,6 +25,8 @@ export interface BrowserToolbar {
   navigateForward: () => void;
   refresh: () => void;
   navigateTo: (url: string) => void;
+  /** Asks the terminal for this address in the other profile. */
+  switchProfile: () => void;
   findInPage: (text: string, options?: any) => void;
   stopFindInPage: () => void;
   onToggleFind: (callback: () => void) => void;

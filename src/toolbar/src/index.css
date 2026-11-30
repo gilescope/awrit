@@ -31,11 +31,11 @@ body {
   --palette-bg: #0c0e10;
   --palette-border: #3b3d40;
   --palette-radius: 12px;
-  
+
   /* Selection Colors */
   --row-hover-bg: #202226;
   --row-radius: 8px;
-  
+
   /* Text & Muting */
   --text-primary: #e4e4e7;
   --text-muted: #adadb8;
@@ -178,6 +178,8 @@ body {
   .top-bar-btn:disabled { opacity: 0.35; cursor: default; }
   .top-bar-url { flex: 1; min-width: 0; height: 40px; padding: 0 16px; border: 1px solid var(--palette-border); border-radius: 20px; background: #1a1c1f; color: var(--text-primary); font-size: 20px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
   .top-bar-url:hover { background: #2b2a33; }
+  .top-bar-profile { flex: none; max-width: 40%; height: 40px; padding: 0 16px; border: 1px solid var(--palette-border); border-radius: 20px; background: #1a1c1f; color: var(--text-primary); font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .top-bar-profile:hover { background: #2b2a33; }
 
   .zen-backdrop {
     position: fixed;

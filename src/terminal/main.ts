@@ -178,6 +178,7 @@ async function main(retried = false) {
       ...(process.env.AWRIT_TERMINAL_BACKGROUND && /^#[0-9a-f]{6}$/.test(process.env.AWRIT_TERMINAL_BACKGROUND)
         ? { terminalBackground: process.env.AWRIT_TERMINAL_BACKGROUND }
         : {}),
+      ...(process.env.AWRIT_PROFILE_LABEL ? { profileLabel: process.env.AWRIT_PROFILE_LABEL } : {}),
       version: 1,
       build,
       debugPort: launch.debugPort,

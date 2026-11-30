@@ -54,6 +54,7 @@ export function Toolbar() {
   // The top bar: a strip above the page, asked for by the owner in the page's query.
   const query = new URLSearchParams(window.location.search);
   const topBar = query.get('urlBar') === 'top';
+  const profileLabel = query.get('profileLabel') ?? '';
   const topBarHeight = Number.parseInt(query.get('barHeight') ?? '', 10) || 56;
   const [canGoBack, setCanGoBack] = createSignal(false);
   const [canGoForward, setCanGoForward] = createSignal(false);
@@ -627,6 +628,17 @@ export function Toolbar() {
           >
             {lastCommittedUrl() || 'Search or enter address'}
           </button>
+          <Show when={profileLabel}>
+            <button
+              type="button"
+              class="top-bar-profile"
+              onClick={() => window.ipc.switchProfile()}
+              title={`Profile: ${profileLabel}. Click to open this page in the other profile.`}
+              aria-label={`Profile ${profileLabel}; switch profile`}
+            >
+              {profileLabel}
+            </button>
+          </Show>
         </div>
       </Show>
 
