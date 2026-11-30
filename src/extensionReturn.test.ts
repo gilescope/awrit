@@ -32,3 +32,13 @@ test('a tab nobody borrowed ignores a close, and a return happens once', () => {
   expect(points.giveBack(page)).toBe(false);
   expect(page.went).toEqual([2]);
 });
+
+// The extension host also reports a tab the user closed: its page is gone by then.
+test('a borrowed tab that has been destroyed is forgotten, not navigated', () => {
+  const points = createReturnPoints<ReturnType<typeof tab> & { isDestroyed(): boolean }>();
+  const page = Object.assign(tab(1), { isDestroyed: () => false });
+  points.borrow(page);
+  page.isDestroyed = () => true;
+  page.navigationHistory.goToIndex = () => { throw new Error('Object has been destroyed'); };
+  expect(points.giveBack(page)).toBe(false);
+});
