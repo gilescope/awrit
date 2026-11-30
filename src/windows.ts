@@ -17,6 +17,7 @@ import path from 'node:path';
 import { generateErrorPage, generateCrashPage, shouldIgnoreError } from './errorPage';
 import { calculateLayout, layout, px, row, type LayoutContainer, type LayoutNode } from './layout';
 import { popupRect, requestedPopupSize } from './popup';
+import { dismissesPopup } from './topBar';
 import { withPopup } from './popupCompose';
 import { debuggerManager } from './browserOwner/debugger';
 import {
@@ -2061,6 +2062,8 @@ function setupToolbarIPC(
   for (const [channel, handler] of Object.entries(handlers)) {
     wrappedHandlers[channel] = (event: any, ...args: any[]) => {
       if (event.sender === toolbarContents) {
+        if (view.popup && dismissesPopup(channel) && !view.popup.window.isDestroyed())
+          view.popup.window.close();
         return handler(event, ...args);
       }
     };

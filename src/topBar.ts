@@ -31,6 +31,14 @@ export function mouseTarget(at: {
   popupOpen?: boolean;
 }): 'toolbar' | 'popup' | 'content' {
   if (at.toolbarModal) return 'toolbar';
-  if (at.popupOpen) return 'popup';
-  return at.y < at.barHeight ? 'toolbar' : 'content';
+  // A popup is drawn inside the page, so the strip stays free: it is the way out of one.
+  if (at.y < at.barHeight) return 'toolbar';
+  return at.popupOpen ? 'popup' : 'content';
+}
+
+const LEAVES_PAGE = new Set(['navigate-back', 'navigate-forward', 'navigate-refresh', 'navigate-to']);
+
+/** Bar actions that leave the page a popup was opened from: the popup goes with it. */
+export function dismissesPopup(channel: string): boolean {
+  return LEAVES_PAGE.has(channel.replace(/^toolbar:/, ''));
 }
