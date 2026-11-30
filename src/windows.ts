@@ -27,6 +27,7 @@ import {
 } from './paint';
 import { sessionPromise } from './session';
 import { extensionsFor } from './extensions';
+import { extensionButtons } from './extensionIds';
 import { clearPlacements, paintInitialFrame } from './tty/kittyGraphics';
 import * as defaultOutput from './tty/output';
 import type { TerminalContext } from './terminal/context';
@@ -1908,6 +1909,8 @@ export async function createWindowWithToolbar(
           canGoBack: content.webContents.navigationHistory.canGoBack(),
           canGoForward: content.webContents.navigationHistory.canGoForward(),
         });
+        const session = content.webContents.session;
+        toolbar.webContents.send('toolbar:extensions', extensionButtons(session.extensions.getAllExtensions()));
       });
       loadToolbarContent();
     }
@@ -1971,6 +1974,14 @@ function setupToolbarIPC(
     },
     'toolbar:navigate-refresh': () => {
       view.reload();
+    },
+    // An extension's pop-up, shown as a page in the tab: there is no floating window to put it in.
+    'toolbar:open-extension': (_e: any, id: unknown) => {
+      const buttons = extensionButtons(contentContents.session.extensions.getAllExtensions());
+      const button = buttons.find((candidate) => candidate.id === id);
+      if (!button) return;
+      view.startSuppression();
+      contentContents.loadURL(button.url);
     },
     'toolbar:switch-profile': () => {
       view.terminal?.output.write(profileRequest('switch', contentContents.getURL()));

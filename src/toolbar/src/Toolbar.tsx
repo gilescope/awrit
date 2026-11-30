@@ -55,6 +55,8 @@ export function Toolbar() {
   const query = new URLSearchParams(window.location.search);
   const topBar = query.get('urlBar') === 'top';
   const profileLabel = query.get('profileLabel') ?? '';
+  const [extensions, setExtensions] = createSignal<Array<{ id: string; label: string }>>([]);
+  window.ipc.onExtensions?.((buttons) => setExtensions(buttons));
   const topBarHeight = Number.parseInt(query.get('barHeight') ?? '', 10) || 56;
   const [canGoBack, setCanGoBack] = createSignal(false);
   const [canGoForward, setCanGoForward] = createSignal(false);
@@ -628,6 +630,18 @@ export function Toolbar() {
           >
             {lastCommittedUrl() || 'Search or enter address'}
           </button>
+          <For each={extensions()}>
+            {(extension) => (
+              <button
+                type="button"
+                class="top-bar-profile"
+                onClick={() => window.ipc.openExtension(extension.id)}
+                title={`Open ${extension.label}`}
+              >
+                {extension.label}
+              </button>
+            )}
+          </For>
           <Show when={profileLabel}>
             <button
               type="button"

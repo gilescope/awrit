@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('ipc', {
   refresh: () => ipcRenderer.send('toolbar:navigate-refresh'),
   navigateTo: (url) => ipcRenderer.send('toolbar:navigate-to', url),
   switchProfile: () => ipcRenderer.send('toolbar:switch-profile'),
+  openExtension: (id) => ipcRenderer.send('toolbar:open-extension', id),
+  onExtensions: (callback) => ipcRenderer.on('toolbar:extensions', (_event, buttons) => callback(buttons)),
 
   // Find in page functions
   findInPage: (text, options) => ipcRenderer.invoke('findInPage', text, options),
