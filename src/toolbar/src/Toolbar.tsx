@@ -87,6 +87,18 @@ export function Toolbar() {
   let inputRef: HTMLInputElement | undefined;
   let findInputRef: HTMLInputElement | undefined;
   let suggestionsContainerRef: HTMLDivElement | undefined;
+  let urlFieldRef: HTMLButtonElement | undefined;
+  // Where the bar's address field sits, so the palette opens in its place, not beside it.
+  const overUrlField = () => {
+    const box = omniboxVisible() ? urlFieldRef?.getBoundingClientRect() : undefined;
+    if (!box?.width) return {};
+    return {
+      '--url-left': `${box.left}px`,
+      '--url-top': `${box.top}px`,
+      '--url-width': `${box.width}px`,
+      '--url-height': `${box.height}px`,
+    };
+  };
   let siteInfoPanelRef: HTMLDivElement | undefined;
   let leavingReview = false;
 
@@ -620,10 +632,11 @@ export function Toolbar() {
           >
             <Icon name="reload" class="w-5 h-5" />
           </button>
-          {/* Editing happens in the address palette, which drops from here. */}
+          {/* Editing happens in the address palette, laid exactly over this field. */}
           <button
             type="button"
             class="top-bar-url"
+            ref={urlFieldRef}
             onClick={() => window.ipc.toggleUrlBar()}
             title="Edit address (Ctrl+L)"
             aria-label="Address"
@@ -657,7 +670,7 @@ export function Toolbar() {
       </Show>
 
       <Show when={omniboxVisible()}>
-        <div class="zen-fixed-wrapper" classList={{ 'under-top-bar': topBar }}>
+        <div class="zen-fixed-wrapper" classList={{ 'under-top-bar': topBar }} style={overUrlField()}>
           {/* Transparent layer to catch clicks outside the palette */}
           <div class="zen-backdrop" onMouseDown={() => window.ipc.toggleUrlBar()} />
 

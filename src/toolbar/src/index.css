@@ -155,6 +155,17 @@ body {
 
   /* With the top bar, the address palette drops from the bar instead of floating mid-page. */
   .zen-fixed-wrapper.under-top-bar { align-items: flex-start; padding-top: 6px; }
+  /* Over the bar's own address field: typing happens where the address was shown. */
+  .zen-fixed-wrapper.under-top-bar .floating-palette {
+    position: absolute;
+    left: var(--url-left, 16px);
+    top: var(--url-top, 6px);
+    width: var(--url-width, calc(100% - 32px));
+    max-height: calc(100dvh - var(--url-top, 6px) - 16px);
+    border-radius: 20px;
+    animation: none;
+  }
+  .zen-fixed-wrapper.under-top-bar .floating-palette .input-container { height: calc(var(--url-height, 42px) - 2px); }
 
   /* The top bar: a strip above the page (the owner lays the page out below it). */
   .top-bar {
