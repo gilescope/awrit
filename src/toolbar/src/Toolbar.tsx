@@ -54,6 +54,9 @@ export function Toolbar() {
   // The top bar: a strip above the page, asked for by the owner in the page's query.
   const query = new URLSearchParams(window.location.search);
   const topBar = query.get('urlBar') === 'top';
+  const profileLabel = query.get('profileLabel') ?? '';
+  const [extensions, setExtensions] = createSignal<Array<{ id: string; label: string }>>([]);
+  window.ipc.onExtensions?.((buttons) => setExtensions(buttons));
   const topBarHeight = Number.parseInt(query.get('barHeight') ?? '', 10) || 56;
   const [canGoBack, setCanGoBack] = createSignal(false);
   const [canGoForward, setCanGoForward] = createSignal(false);
@@ -84,6 +87,18 @@ export function Toolbar() {
   let inputRef: HTMLInputElement | undefined;
   let findInputRef: HTMLInputElement | undefined;
   let suggestionsContainerRef: HTMLDivElement | undefined;
+  let urlFieldRef: HTMLButtonElement | undefined;
+  // Where the bar's address field sits, so the palette opens in its place, not beside it.
+  const overUrlField = () => {
+    const box = omniboxVisible() ? urlFieldRef?.getBoundingClientRect() : undefined;
+    if (!box?.width) return {};
+    return {
+      '--url-left': `${box.left}px`,
+      '--url-top': `${box.top}px`,
+      '--url-width': `${box.width}px`,
+      '--url-height': `${box.height}px`,
+    };
+  };
   let siteInfoPanelRef: HTMLDivElement | undefined;
   let leavingReview = false;
 
@@ -617,21 +632,45 @@ export function Toolbar() {
           >
             <Icon name="reload" class="w-5 h-5" />
           </button>
-          {/* Editing happens in the address palette, which drops from here. */}
+          {/* Editing happens in the address palette, laid exactly over this field. */}
           <button
             type="button"
             class="top-bar-url"
+            ref={urlFieldRef}
             onClick={() => window.ipc.toggleUrlBar()}
             title="Edit address (Ctrl+L)"
             aria-label="Address"
           >
             {lastCommittedUrl() || 'Search or enter address'}
           </button>
+          <For each={extensions()}>
+            {(extension) => (
+              <button
+                type="button"
+                class="top-bar-profile"
+                onClick={() => window.ipc.openExtension(extension.id)}
+                title={`Open ${extension.label}`}
+              >
+                {extension.label}
+              </button>
+            )}
+          </For>
+          <Show when={profileLabel}>
+            <button
+              type="button"
+              class="top-bar-profile"
+              onClick={() => window.ipc.switchProfile()}
+              title={`Profile: ${profileLabel}. Click to open this page in the other profile.`}
+              aria-label={`Profile ${profileLabel}; switch profile`}
+            >
+              {profileLabel}
+            </button>
+          </Show>
         </div>
       </Show>
 
       <Show when={omniboxVisible()}>
-        <div class="zen-fixed-wrapper" classList={{ 'under-top-bar': topBar }}>
+        <div class="zen-fixed-wrapper" classList={{ 'under-top-bar': topBar }} style={overUrlField()}>
           {/* Transparent layer to catch clicks outside the palette */}
           <div class="zen-backdrop" onMouseDown={() => window.ipc.toggleUrlBar()} />
 
@@ -894,7 +933,7 @@ export function Toolbar() {
                         {item.title.startsWith('Go to ') ? item.title.slice(6) : item.title}
                       </span>
                       <Show when={!item.isSearch && !item.title.includes(item.url)}>
-                        <span class="suggestion-domain text-[13px] truncate">
+                        <span class="suggestion-domain text-[15px] truncate">
                           — {getDomain(item.url)}
                         </span>
                       </Show>

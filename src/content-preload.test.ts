@@ -83,3 +83,54 @@ test('page writeText reaches the terminal only during a real user gesture', () =
   message({ source: window, data });
   expect(sent).toEqual([['awrit:copy-to-clipboard', 'copied']]);
 });
+
+test('a page cannot close its own pane', () => {
+  let injected = '';
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: { send: () => {}, on: () => {} },
+      webFrame: { executeJavaScriptInIsolatedWorld: (_id: number, scripts: { code: string }[]) => {
+        injected = scripts[0].code;
+        return Promise.resolve();
+      } },
+    }),
+    window: { addEventListener: () => {} },
+    document: { addEventListener: () => {}, documentElement: null },
+    setInterval: () => 0,
+  });
+  let closed = false;
+  const posted: any[] = [];
+  const page: any = { close: () => { closed = true; }, navigator: {}, document: { addEventListener: () => {} }, addEventListener: () => {}, postMessage: (m: any) => posted.push(m) };
+  page.window = page;
+  vm.runInNewContext(injected, page);
+  page.close();
+  expect(closed).toBe(false);
+  // The request is passed on: a tab an extension borrowed goes back to the user's page.
+  expect(posted).toEqual([{ type: 'awrit:close-page' }]);
+});
+
+// The owner forgets "an input is focused" when a navigation starts. One that never commits
+// (a download, a cancelled redirect) leaves the page and its focused field in place, so the
+// page must say so again, or plain-letter shortcuts eat what the user types.
+test('the focused-input state is repeated, not only sent when it changes', () => {
+  const sent: unknown[][] = [];
+  let tick = () => {};
+  const listeners = new Map<string, () => void>();
+  const document: any = { addEventListener: () => {}, documentElement: null, activeElement: null };
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: { send: (...args: unknown[]) => sent.push(args), on: () => {} },
+      webFrame: { executeJavaScriptInIsolatedWorld: () => Promise.resolve() },
+    }),
+    window: { addEventListener: (name: string, listener: () => void) => listeners.set(name, listener) },
+    document,
+    setInterval: (callback: () => void) => { tick = callback; return 0; },
+  });
+  document.activeElement = { tagName: 'INPUT', getAttribute: () => null };
+  listeners.get('focusin')?.();
+  tick();
+  const focus = sent.filter(([channel]) => channel === 'awrit:input-focus');
+  expect(focus).toEqual([['awrit:input-focus', true], ['awrit:input-focus', true]]);
+});

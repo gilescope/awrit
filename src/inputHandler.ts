@@ -1,3 +1,5 @@
+import { createFrameInput } from './frameInput';
+import { keyTrace } from './keyTrace';
 import { type PixelWheel, parsePixelWheel } from './pixelWheel';
 import { newSwipe, swipeSettings, swipeStep, swipeVertical } from './swipe';
 import { mouseTarget } from './topBar';
@@ -72,6 +74,24 @@ export function createInputHandler(
 
   function isSimpleMouseEvent(kind: unknown): kind is (typeof mouseEventTypes)[number] {
     return mouseEventTypes.includes(kind as (typeof mouseEventTypes)[number]);
+  }
+
+  // Mouse input for the page goes through the frame router, which hands an event over a
+  // cross-site frame to that frame: the page alone would swallow it.
+  const frameInputs = new WeakMap<object, ReturnType<typeof createFrameInput> | null>();
+  function sendMouse(view: WindowView, contents: Electron.WebContents, event: any): void {
+    if (contents !== view.content.webContents || view.adbMode) return contents.sendInputEvent(event);
+    let input = frameInputs.get(contents);
+    if (input === undefined) {
+      try {
+        input = createFrameInput(debuggerManager.acquire(contents), contents);
+      } catch {
+        input = null; // no debugger to be had: the page gets everything, as before
+      }
+      frameInputs.set(contents, input);
+    }
+    if (input) input.send(event);
+    else contents.sendInputEvent(event);
   }
 
   let lastUnlockTime = 0;
@@ -276,11 +296,16 @@ export function createInputHandler(
         if (
           !view?.designMode &&
           !(view.keyHelpVisible && mods.length === 0) &&
+          // A pop-up takes the keys, and whether a field is focused is known only for the
+          // page under it: there, a letter is a letter. Modifier shortcuts still apply.
+          !(view.popup && mods.every((m) => m === 'shift')) &&
           !view.permissionPending &&
           !phoneTyping &&
           !androidLeaderPressed &&
           handleKeyBinding(evt, view)
         ) {
+          if (keyTrace.enabled && evt.keyEvent)
+            keyTrace.record(evt.keyEvent, 'binding', { inputFocused: !!view.inputFocused, pageFocused: view.content.webContents.isFocused?.() !== false });
           return true;
         }
 
@@ -293,7 +318,14 @@ export function createInputHandler(
         // OPTIMIZED FOCUS: Only focus if not already focused
         // A popup is a real (invisible) window: focusing it would activate this app and take
         // the keyboard and mouse from the terminal. Its page has emulated focus instead.
-        if (view.focusedContent !== webContents && webContents !== view.popup?.window.webContents) {
+        // The view's own record is not enough: every tab of an owner shares Chromium's one
+        // focus, so another tab's page may hold it now. Letters went missing from fast
+        // typing before this check and not after; an offscreen page reports no focus even
+        // while it takes keys, so in practice this asks on every key.
+        if (keyTrace.enabled && evt.keyEvent)
+          keyTrace.record(evt.keyEvent, isToolbarActive ? 'toolbar' : 'page', { inputFocused: !!view.inputFocused, pageFocused: webContents.isFocused?.() !== false });
+        const lostFocus = view.focusedContent !== webContents || webContents.isFocused?.() === false;
+        if (lostFocus && webContents !== view.popup?.window.webContents) {
           webContents.focus();
           view.focusedContent = webContents;
         }
@@ -474,7 +506,7 @@ export function createInputHandler(
           // them) would only blur it.
           if (kind === 'scrollUp' || kind === 'scrollDown') swipeVertical(swipe);
           const [deltaX, deltaY] = [distance.dx / dpr, distance.dy / dpr];
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksX: deltaX / WHEEL_DELTA,
             wheelTicksY: deltaY / WHEEL_DELTA,
@@ -495,7 +527,7 @@ export function createInputHandler(
           swipeVertical(swipe);
           const sign = kind === 'scrollUp' ? 1 : -1;
           const deltaY = sign * (view.adbMode ? ADB_WHEEL_DELTA : WHEEL_DELTA);
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksY: sign,
             wheelTicksX: 0,
@@ -530,7 +562,7 @@ export function createInputHandler(
           }
           if (distance === NO_DISTANCE) return true;
 
-          targetContents.sendInputEvent({
+          sendMouse(view, targetContents, {
             type: 'mouseWheel',
             wheelTicksY: 0,
             wheelTicksX: wheelDirection,
@@ -593,7 +625,7 @@ export function createInputHandler(
           }
         }
 
-        targetContents.sendInputEvent({
+        sendMouse(view, targetContents, {
           type: kind,
           x: adjustedX,
           y: adjustedY,

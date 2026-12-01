@@ -17,6 +17,8 @@ export interface AttachRequest {
   debugPort: string;
   url: string;
   profile?: string;
+  /** What the terminal calls this pane's profile; shown in the top bar. */
+  profileLabel?: string;
   android?: AndroidLaunch;
   companion?: CompanionConfig;
   sourceWindowId?: string;
@@ -50,7 +52,7 @@ export function decodeAttach(value: unknown, build: string, debugPort = 'disable
   const request = record(value);
   // Checked first so a newer client with a changed request still reaches the retire path.
   if (request.build !== build) throw new StaleOwnerError();
-  const optional = ['sourceWindowId', 'kittyWindowId', 'profile', 'android', 'companion', 'terminalScheme', 'terminalBackground'].filter(
+  const optional = ['sourceWindowId', 'kittyWindowId', 'profile', 'profileLabel', 'android', 'companion', 'terminalScheme', 'terminalBackground'].filter(
     (key) => Object.hasOwn(request, key),
   );
   exact(request, [
@@ -73,6 +75,11 @@ export function decodeAttach(value: unknown, build: string, debugPort = 'disable
       request.profile.length > 4096)
   )
     throw new Error('Invalid profile identity');
+  if (
+    request.profileLabel !== undefined &&
+    (typeof request.profileLabel !== 'string' || !/^[\w .-]{1,24}$/.test(request.profileLabel))
+  )
+    throw new Error('Invalid profile label');
   if (Object.hasOwn(request, 'android')) decodeAndroidLaunch(request.android);
   if (Object.hasOwn(request, 'companion')) {
     if (!request.companion || typeof request.companion !== 'object')
@@ -84,7 +91,7 @@ export function decodeAttach(value: unknown, build: string, debugPort = 'disable
   if (request.terminalBackground !== undefined && (typeof request.terminalBackground !== 'string' || !/^#[0-9a-f]{6}$/.test(request.terminalBackground)))
     throw new Error('Invalid terminal background');
   for (const key of optional.filter(
-    (key) => key !== 'profile' && key !== 'android' && key !== 'companion' && key !== 'terminalScheme' && key !== 'terminalBackground',
+    (key) => key !== 'profile' && key !== 'profileLabel' && key !== 'android' && key !== 'companion' && key !== 'terminalScheme' && key !== 'terminalBackground',
   )) {
     if (typeof request[key] !== 'string' || !(/^[0-9]{1,20}$/.test(request[key]) || (key === 'sourceWindowId' && TERMINAL_ID.test(request[key]))))
       throw new Error('Invalid terminal window identity');

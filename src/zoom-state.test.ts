@@ -19,3 +19,19 @@ test('saving one origin keeps zoom saved earlier for other origins', async () =>
     'https://new.example': 2,
   });
 });
+
+test('AWRIT_DEFAULT_ZOOM is the zoom of a site with none saved, within sane bounds', async () => {
+  const { defaultZoom } = await import('./zoom-state');
+  expect(defaultZoom({})).toBe(1);
+  expect(defaultZoom({ AWRIT_DEFAULT_ZOOM: '1.5' })).toBe(1.5);
+  for (const bad of ['', 'big', '0', '-2', '0.2', '9']) {
+    expect(defaultZoom({ AWRIT_DEFAULT_ZOOM: bad })).toBe(1);
+  }
+});
+
+test('AWRIT_UI_ZOOM scales the top bar, within the same bounds', async () => {
+  const { uiZoom } = await import('./zoom-state');
+  expect(uiZoom({})).toBe(1);
+  expect(uiZoom({ AWRIT_UI_ZOOM: '1.5' })).toBe(1.5);
+  expect(uiZoom({ AWRIT_UI_ZOOM: '40' })).toBe(1);
+});

@@ -1,7 +1,8 @@
 type DebuggerMessageListener = (params: Record<string, unknown>) => void;
 
 export interface DebuggerLease {
-  sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  /** `sessionId`: a child target's session (a cross-site frame), from Target.attachedToTarget. */
+  sendCommand(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<unknown>;
   onMessage(method: string, listener: DebuggerMessageListener): () => void;
   release(): void;
 }
@@ -27,11 +28,11 @@ class Lease implements DebuggerLease {
     private readonly entry: Entry,
   ) {}
 
-  async sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown> {
+  async sendCommand(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<unknown> {
     if (!this.manager.isLeaseActive(this, this.entry)) {
       throw new Error('Debugger lease is no longer active');
     }
-    return this.entry.debugger.sendCommand(method, params);
+    return this.entry.debugger.sendCommand(method, params, sessionId);
   }
 
   onMessage(method: string, listener: DebuggerMessageListener): () => void {

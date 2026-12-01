@@ -17,6 +17,7 @@ import path from 'node:path';
 import { generateErrorPage, generateCrashPage, shouldIgnoreError } from './errorPage';
 import { calculateLayout, layout, px, row, type LayoutContainer, type LayoutNode } from './layout';
 import { popupRect, requestedPopupSize } from './popup';
+import { dismissesPopup } from './topBar';
 import { withPopup } from './popupCompose';
 import { debuggerManager } from './browserOwner/debugger';
 import {
@@ -26,7 +27,8 @@ import {
   registerPaintedContentFallback,
 } from './paint';
 import { sessionPromise } from './session';
-import { extensionsPromise, installedExtensionsPromise } from './extensions';
+import { borrowedTabs, extensionsFor, noteActiveTab } from './extensions';
+import { extensionButtons } from './extensionIds';
 import { clearPlacements, paintInitialFrame } from './tty/kittyGraphics';
 import * as defaultOutput from './tty/output';
 import type { TerminalContext } from './terminal/context';
@@ -34,7 +36,7 @@ import { RendererRouter } from './ipc/rendererRouter';
 import { ShmGraphicBuffer, type WindowSize } from 'awrit-native-rs';
 import { getAllKeyBindings } from './keybindings';
 import { getZoomFactor } from './zoom-state';
-import { setZoomFactor, saveZoomState } from './zoom-state';
+import { setZoomFactor, saveZoomState, uiZoom } from './zoom-state';
 import { setupDragAndDrop } from './dragAndDropSetup';
 import { setupFileChooser } from './fileChooser';
 import { setupFolderPicker } from './folderPicker';
@@ -53,6 +55,7 @@ import { getAppDataPath } from './paths';
 import { initSessionWorkspace } from './session/workspace';
 import { readCodeSource, readCodeSnapshot } from './design/codeSource';
 import { getDisplayScale, scaleOverride } from './dpi';
+import { profileRequest, wrongAccountPage } from './profileSwitch';
 import { features } from './features';
 import { createCursorUpdater } from './tty/cursor';
 
@@ -174,9 +177,9 @@ export const focusedView: {
   previous: null,
 };
 
-function resetForFrameQuirk(webContents: WebContents) {
+function resetForFrameQuirk(webContents: WebContents, zoom = 1) {
   webContents.once('did-frame-navigate', () => {
-    webContents.setZoomFactor(1);
+    webContents.setZoomFactor(zoom);
   });
 }
 
@@ -310,7 +313,7 @@ export async function createWindowWithToolbar(
       transparent: true,
       backgroundColor: '#00000000',
       webPreferences: {
-        zoomFactor: 1,
+        zoomFactor: uiZoom(),
         offscreen: true,
         nodeIntegration: false,
         contextIsolation: true,
@@ -569,7 +572,7 @@ export async function createWindowWithToolbar(
       content.webContents.executeJavaScript(`
       (function () {
         if (document.getElementById('awrit-custom-scrollbar')) return;
-        
+
         var scrollbar = document.createElement('div');
         scrollbar.id = 'awrit-custom-scrollbar';
         Object.assign(scrollbar.style, {
@@ -590,7 +593,7 @@ export async function createWindowWithToolbar(
         window.addEventListener('scroll', function () {
           // Toggle class for nested scrollbars (legacy instant behavior)
           document.documentElement.classList.add('awrit-scrolling');
-          
+
           // Smooth DOM scrollbar for root window
           var docHeight = document.documentElement.scrollHeight;
           var winHeight = window.innerHeight;
@@ -598,13 +601,13 @@ export async function createWindowWithToolbar(
             var heightRatio = winHeight / docHeight;
             var scrollbarHeight = Math.max(winHeight * heightRatio, 20);
             var scrollbarTop = (window.scrollY / (docHeight - winHeight)) * (winHeight - scrollbarHeight);
-            
+
             scrollbar.style.height = scrollbarHeight + 'px';
             scrollbar.style.transform = 'translateY(' + scrollbarTop + 'px)';
             scrollbar.style.transition = 'opacity 0.1s ease-in';
             scrollbar.style.opacity = '1';
           }
-          
+
           clearTimeout(t);
           t = setTimeout(function () {
             document.documentElement.classList.remove('awrit-scrolling');
@@ -715,12 +718,14 @@ export async function createWindowWithToolbar(
           `http://localhost:${TOOLBAR_PORT}?terminalScheme=${terminal?.identity.terminalScheme ?? 'dark'}&terminalBackground=${encodeURIComponent(terminal?.identity.terminalBackground ?? '')}`,
         );
       } else {
-        resetForFrameQuirk(toolbar.webContents);
+        resetForFrameQuirk(toolbar.webContents, uiZoom());
         toolbar.webContents.loadFile(path.join(assetDirectory, 'toolbar/index.html'), {
           query: {
             terminalScheme: terminal?.identity.terminalScheme ?? 'dark',
             terminalBackground: terminal?.identity.terminalBackground ?? '',
-            ...(barHeight ? { urlBar: 'top', barHeight: String(barHeight) } : {}),
+            // The toolbar lays the strip out in its own pixels, which the interface zoom scales.
+            ...(barHeight ? { urlBar: 'top', barHeight: String(Math.round(barHeight / uiZoom())) } : {}),
+            ...(terminal?.identity.profileLabel ? { profileLabel: terminal.identity.profileLabel } : {}),
           },
         });
       }
@@ -729,10 +734,8 @@ export async function createWindowWithToolbar(
 
     // Toolbar is lazy-loaded on first toggle of omnibox, find, or key-help
 
-    extensionsPromise.then((extensions) => {
-      if (extensions) extensions.addTab(content.webContents, content);
-    });
-    await installedExtensionsPromise;
+    (await extensionsFor(content.webContents.session))?.addTab(content.webContents, content);
+    noteActiveTab(content.webContents, content);
 
     resetForFrameQuirk(content.webContents);
     startSuppression();
@@ -986,6 +989,31 @@ export async function createWindowWithToolbar(
     content.webContents.on('did-finish-load', () => {
       stopSuppression(100);
     });
+
+    // A page its account cannot see: ask the terminal for it in the other profile. Asked
+    // once per address, and looked for twice, since such a page may draw itself late.
+    if (terminal?.identity.profileLabel) {
+      let asked = '';
+      const look = () => {
+        // The timer can outlive the tab: a closed window throws on any use of its page.
+        if (content.isDestroyed() || content.webContents.isDestroyed()) return;
+        const url = content.webContents.getURL();
+        if (url === asked) return;
+        content.webContents
+          .executeJavaScript('document.body ? document.body.innerText.slice(0, 4000) : ""')
+          .then((text) => {
+            if (content.isDestroyed() || url === asked || typeof text !== 'string' || !wrongAccountPage(url, text)) return;
+            asked = url;
+            terminal.output.write(profileRequest('mismatch', url));
+          })
+          .catch(() => {});
+      };
+      const lookSoon = () => {
+        for (const ms of [600, 2500]) setTimeout(look, ms).unref();
+      };
+      content.webContents.on('did-finish-load', lookSoon);
+      content.webContents.on('did-navigate-in-page', lookSoon);
+    }
 
     content.webContents.on('did-stop-loading', () => {
       stopSuppression(200);
@@ -1823,6 +1851,10 @@ export async function createWindowWithToolbar(
     listen('awrit:open-external', onOpenExternal);
     listen('awrit:copy-to-clipboard', onCopyToClipboard);
     listen('awrit:go-back', onGoBack);
+    // window.close() from the page: only a tab an extension borrowed has anywhere to go.
+    listen('awrit:close-page', (event: IpcMainEvent) => {
+      if (event.sender === content.webContents) borrowedTabs.giveBack(content.webContents);
+    });
     listen('awrit:retry', onRetry);
     listen('awrit:input-focus', onInputFocus);
     listen('awrit:exit-design-mode', onExitDesignMode);
@@ -1883,6 +1915,8 @@ export async function createWindowWithToolbar(
           canGoBack: content.webContents.navigationHistory.canGoBack(),
           canGoForward: content.webContents.navigationHistory.canGoForward(),
         });
+        const session = content.webContents.session;
+        toolbar.webContents.send('toolbar:extensions', extensionButtons(session.extensions.getAllExtensions()));
       });
       loadToolbarContent();
     }
@@ -1946,6 +1980,19 @@ function setupToolbarIPC(
     },
     'toolbar:navigate-refresh': () => {
       view.reload();
+    },
+    // An extension's pop-up, shown as a page in the tab: there is no floating window to put it in.
+    'toolbar:open-extension': (_e: any, id: unknown) => {
+      const buttons = extensionButtons(contentContents.session.extensions.getAllExtensions());
+      const button = buttons.find((candidate) => candidate.id === id);
+      if (!button) return;
+      noteActiveTab(contentContents, view.content);
+      borrowedTabs.borrow(contentContents);
+      view.startSuppression();
+      contentContents.loadURL(button.url);
+    },
+    'toolbar:switch-profile': () => {
+      view.terminal?.output.write(profileRequest('switch', contentContents.getURL()));
     },
     'toolbar:navigate-to': (_e: any, url: string) => {
       view.startSuppression();
@@ -2015,6 +2062,8 @@ function setupToolbarIPC(
   for (const [channel, handler] of Object.entries(handlers)) {
     wrappedHandlers[channel] = (event: any, ...args: any[]) => {
       if (event.sender === toolbarContents) {
+        if (view.popup && dismissesPopup(channel) && !view.popup.window.isDestroyed())
+          view.popup.window.close();
         return handler(event, ...args);
       }
     };

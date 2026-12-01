@@ -72,7 +72,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
     request.features,
     (data) => writer.writeOutput(Buffer.from(data)),
     request.settings,
-    { sourceWindowId: request.sourceWindowId, kittyWindowId: request.kittyWindowId, terminalScheme: request.terminalScheme, terminalBackground: request.terminalBackground },
+    { sourceWindowId: request.sourceWindowId, kittyWindowId: request.kittyWindowId, terminalScheme: request.terminalScheme, terminalBackground: request.terminalBackground, profileLabel: request.profileLabel },
   );
   const createPage = async (url: string, android?: typeof request.android) => {
     if (closed || socket.destroyed) return undefined;

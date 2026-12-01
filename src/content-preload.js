@@ -6,6 +6,13 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
     webFrame.executeJavaScriptInIsolatedWorld(0, [{
       code: `
         (function() {
+          // A page may not close its pane, as a browser refuses window.close() to a tab no
+          // script opened. An extension's pop-up, shown as the pane's page, closes itself
+          // once it has opened what it wanted; the main process cannot veto that close.
+          // The request is passed on instead: a tab an extension borrowed goes back to
+          // the user's page, any other tab ignores it.
+          window.close = () => window.postMessage({ type: 'awrit:close-page' }, '*');
+
           // Offscreen pages cannot reach the system clipboard. Report button
           // copies; the isolated world only accepts them during a real gesture.
           const clip = navigator.clipboard;
@@ -21,7 +28,7 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
           let dragClone = null;
           let dragOffsetX = 0;
           let dragOffsetY = 0;
-          
+
           document.addEventListener('dragstart', (e) => {
             if (dragClone) { dragClone.remove(); dragClone = null; }
             const target = e.target.nodeType === 3 ? e.target.parentElement : e.target;
@@ -29,7 +36,7 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
               const rect = target.getBoundingClientRect();
               dragOffsetX = e.clientX - rect.left;
               dragOffsetY = e.clientY - rect.top;
-              
+
               dragClone = target.cloneNode(true);
               dragClone.style.position = 'fixed';
               dragClone.style.top = (e.clientY - dragOffsetY) + 'px';
@@ -42,37 +49,37 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
               dragClone.style.pointerEvents = 'none';
               dragClone.style.zIndex = '2147483647';
               dragClone.style.boxShadow = '0 10px 20px rgba(0,0,0,0.5)';
-              
+
               const compBg = window.getComputedStyle(target).backgroundColor;
               if (compBg === 'rgba(0, 0, 0, 0)' || compBg === 'transparent') {
                 dragClone.style.backgroundColor = '#222';
                 dragClone.style.borderRadius = '8px';
                 dragClone.style.padding = '4px';
               }
-              
+
               // Prevent inherited transforms or transition animations from breaking the fixed position
               dragClone.style.transform = 'none';
               dragClone.style.transition = 'none';
               dragClone.style.animation = 'none';
-              
+
               document.body.appendChild(dragClone);
             }
           }, true);
-          
+
           document.addEventListener('dragover', (e) => {
             if (dragClone) {
               dragClone.style.top = (e.clientY - dragOffsetY) + 'px';
               dragClone.style.left = (e.clientX - dragOffsetX) + 'px';
             }
           }, true);
-          
+
           document.addEventListener('dragend', (e) => {
             if (dragClone) {
               dragClone.remove();
               dragClone = null;
             }
           }, true);
-          
+
           document.addEventListener('drop', (e) => {
             if (dragClone) {
               dragClone.remove();
@@ -97,6 +104,10 @@ document.addEventListener('copy', (event) => {
   if (text) ipcRenderer.send('awrit:copy-to-clipboard', text);
 }, true);
 
+window.addEventListener('message', (event) => {
+  if (event.source === window && event.data?.type === 'awrit:close-page') ipcRenderer.send('awrit:close-page');
+});
+
 // The page can post this message itself, so it is honored only while the user's
 // own click or key is active: the same rule browsers apply to writeText.
 window.addEventListener('message', (event) => {
@@ -107,11 +118,11 @@ window.addEventListener('message', (event) => {
 
 /**
  * awrit Secure Auth Bridge (Generic Solution)
- * 
+ *
  * This API is exposed to all websites loaded in awrit.
- * It allows sites to detect the browser and securely request 
+ * It allows sites to detect the browser and securely request
  * out-of-band authentication via the user's default system browser.
- * 
+ *
  * Usage for websites:
  * if (window.awrit) {
  *   window.awrit.openExternal('https://accounts.google.com/...');
@@ -148,14 +159,16 @@ try {
 // Input focus detection — must run regardless of contextBridge success
 // so vim keybinds are disabled when typing in input fields.
 let lastFocused = false;
-const updateFocus = () => {
-  const activeEl = document.activeElement;
+const updateFocus = (repeat) => {
+  // Into shadow roots: a field inside a web component reports its host as the active element.
+  let activeEl = document.activeElement;
+  while (activeEl?.shadowRoot?.activeElement) activeEl = activeEl.shadowRoot.activeElement;
   const isInput = !!(activeEl && (
-    ['INPUT', 'TEXTAREA', 'SELECT', 'IFRAME', 'CANVAS'].includes(activeEl.tagName) || 
+    ['INPUT', 'TEXTAREA', 'SELECT', 'IFRAME', 'CANVAS'].includes(activeEl.tagName) ||
     activeEl.isContentEditable ||
     activeEl.getAttribute('role') === 'textbox'
   ));
-  if (isInput !== lastFocused) {
+  if (isInput !== lastFocused || repeat === true) {
     lastFocused = isInput;
     ipcRenderer.send('awrit:input-focus', isInput);
   }
@@ -164,4 +177,6 @@ const updateFocus = () => {
 window.addEventListener('focusin', updateFocus);
 window.addEventListener('focusout', updateFocus);
 window.addEventListener('load', updateFocus);
-setInterval(updateFocus, 1000);
+// Repeated, not only on change: the owner forgets the state when a navigation starts, and one
+// that never commits leaves this page, and its focused field, where they were.
+setInterval(() => updateFocus(true), 1000);

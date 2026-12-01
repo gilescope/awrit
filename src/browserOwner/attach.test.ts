@@ -33,6 +33,13 @@ test('attach accepts only a #rrggbb terminal background', () => {
   }
 });
 
+test('attach accepts only a short plain profile label', () => {
+  expect(decodeAttach({ ...request, profileLabel: 'shielded' }, 'test-build').profileLabel).toBe('shielded');
+  for (const bad of ['', 'x'.repeat(25), 'a\u001bb', 'a;b', 7]) {
+    expect(() => decodeAttach({ ...request, profileLabel: bad }, 'test-build')).toThrow('Invalid profile label');
+  }
+});
+
 test('attach accepts only validated pane-owned Android stream options', () => {
   expect(
     decodeAttach({ ...request, android: { target: 'phone', maxSize: 720 } }, 'test-build').android,

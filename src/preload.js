@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('ipc', {
   navigateForward: () => ipcRenderer.send('toolbar:navigate-forward'),
   refresh: () => ipcRenderer.send('toolbar:navigate-refresh'),
   navigateTo: (url) => ipcRenderer.send('toolbar:navigate-to', url),
+  switchProfile: () => ipcRenderer.send('toolbar:switch-profile'),
+  openExtension: (id) => ipcRenderer.send('toolbar:open-extension', id),
+  onExtensions: (callback) => ipcRenderer.on('toolbar:extensions', (_event, buttons) => callback(buttons)),
 
   // Find in page functions
   findInPage: (text, options) => ipcRenderer.invoke('findInPage', text, options),
@@ -58,7 +61,7 @@ contextBridge.exposeInMainWorld('ipc', {
   toggleFind: () => ipcRenderer.send('toolbar:toggle-find'),
   openInNewWindow: (url) => ipcRenderer.send('toolbar:open-in-new-window', url),
   setZoom: (factor) => ipcRenderer.send('toolbar:set-zoom', factor),
-  
+
   // Permission handling
   onPermissionRequest: (callback) => ipcRenderer.on('toolbar:permission-request', (_event, req) => callback(req)),
   resolvePermission: (id, allowed, url, permission, mediaTypes) => ipcRenderer.send('toolbar:permission-response', { id, allowed, url, permission, mediaTypes }),

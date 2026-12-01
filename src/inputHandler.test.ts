@@ -177,6 +177,42 @@ describe('handleInput', () => {
     expect(stderrWrite).not.toHaveBeenCalled();
   });
 
+  // Another tab of the same owner took Chromium's focus: this page still looks focused to
+  // its own view, and Chromium drops keys sent to an unfocused page.
+  test('a key refocuses a page that lost focus to another tab', () => {
+    const { view, contentWebContents } = createView();
+    focusedView.current = view;
+    contentWebContents.isFocused = mock(() => false);
+    handleInput({ eventType: 'key', keyEvent: { code: 'a', modifiers: [], down: true, isCharEvent: true } });
+    expect(contentWebContents.focus).toHaveBeenCalledTimes(1);
+  });
+
+  test('a key leaves a focused page alone', () => {
+    const { view, contentWebContents } = createView();
+    focusedView.current = view;
+    contentWebContents.isFocused = mock(() => true);
+    handleInput({ eventType: 'key', keyEvent: { code: 'a', modifiers: [], down: true, isCharEvent: true } });
+    expect(contentWebContents.focus).toHaveBeenCalledTimes(0);
+  });
+
+  // A sign-in pop-up ("Continue with Google") takes the keys, but whether a field is
+  // focused is only known for the page under it: plain letters must not be shortcuts there.
+  test('plain letters typed into a pop-up are never taken as shortcuts', () => {
+    const { view } = createView();
+    const popupContents = createWebContents();
+    view.popup = { window: { webContents: popupContents } };
+    view.inputFocused = false;
+    const taken = mock(() => true);
+    loadKeyBindings({ keybindings: { l: taken, gg: taken, p: taken, L: taken } });
+    const handler = createInputHandler(() => view, () => [view]);
+    for (const [code, modifiers] of [['l', []], ['g', []], ['p', []], ['L', ['shift']]] as const) {
+      handler.handleInput({ eventType: 'key', keyEvent: { code, modifiers: [...modifiers], down: true, isCharEvent: true } });
+    }
+    expect(popupContents.events.filter((e: any) => e.type === 'char').map((e: any) => e.keyCode)).toEqual(['l', 'g', 'p', 'L']);
+    expect(taken).toHaveBeenCalledTimes(0);
+    handler.dispose();
+  });
+
   test('recovers routing when the focused view pointer is lost', () => {
     const { view, contentWebContents } = createView();
     managedViews.push(view);

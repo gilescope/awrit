@@ -4,11 +4,13 @@
  * toolbar, so the page keeps the keyboard. Off unless asked for.
  */
 
-/** Height of the strip, in the layout's pixels. */
+import { uiZoom } from './zoom-state';
+
+/** Height of the strip, in the layout's pixels, before the interface zoom. */
 export const TOP_BAR_HEIGHT = 56;
 
 /**
- * The strip's height: `TOP_BAR_HEIGHT` when `AWRIT_URL_BAR=top` or the config has
+ * The strip's height: `TOP_BAR_HEIGHT` times the interface zoom when `AWRIT_URL_BAR=top` or the config has
  * `urlBar.position: 'top'`, else 0 (no bar). `AWRIT_URL_BAR=0` turns a configured bar off.
  */
 export function topBarHeight(
@@ -16,7 +18,8 @@ export function topBarHeight(
   env: Record<string, string | undefined> = process.env,
 ): number {
   if (env.AWRIT_URL_BAR === '0') return 0;
-  return env.AWRIT_URL_BAR === 'top' || config.urlBar?.position === 'top' ? TOP_BAR_HEIGHT : 0;
+  const shown = env.AWRIT_URL_BAR === 'top' || config.urlBar?.position === 'top';
+  return shown ? Math.round(TOP_BAR_HEIGHT * uiZoom(env)) : 0;
 }
 
 /** Which surface a mouse event at device row `y` belongs to. `barHeight` is in device pixels. */
@@ -28,6 +31,14 @@ export function mouseTarget(at: {
   popupOpen?: boolean;
 }): 'toolbar' | 'popup' | 'content' {
   if (at.toolbarModal) return 'toolbar';
-  if (at.popupOpen) return 'popup';
-  return at.y < at.barHeight ? 'toolbar' : 'content';
+  // A popup is drawn inside the page, so the strip stays free: it is the way out of one.
+  if (at.y < at.barHeight) return 'toolbar';
+  return at.popupOpen ? 'popup' : 'content';
+}
+
+const LEAVES_PAGE = new Set(['navigate-back', 'navigate-forward', 'navigate-refresh', 'navigate-to']);
+
+/** Bar actions that leave the page a popup was opened from: the popup goes with it. */
+export function dismissesPopup(channel: string): boolean {
+  return LEAVES_PAGE.has(channel.replace(/^toolbar:/, ''));
 }
