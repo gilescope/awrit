@@ -108,6 +108,62 @@ window.addEventListener('message', (event) => {
   if (event.source === window && event.data?.type === 'awrit:close-page') ipcRenderer.send('awrit:close-page');
 });
 
+// Terminal links, tab://<org>/<clone> and session://<id> (src/terminalLinks.ts holds the
+// pattern; a test keeps this copy equal). Underlined with a CSS highlight, so the page's own
+// DOM is never touched; a real click on one hands it to the terminal. A page can write the
+// text but not the click: synthetic events are ignored.
+const TERMINAL_LINK = /\b(?:tab:\/\/[\w~./-]*[\w~-]\/?|session:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\w-]))/g;
+const NOT_TEXT = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT']);
+const terminalLinkAt = (text, offset) => {
+  for (const match of text.matchAll(TERMINAL_LINK)) {
+    if (match.index <= offset && offset < match.index + match[0].length) return match[0];
+  }
+  return undefined;
+};
+const markTerminalLinks = () => {
+  if (!document.body || typeof Highlight !== 'function' || !CSS.highlights) return;
+  const ranges = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => node.nodeValue.includes('://') && !NOT_TEXT.has(node.parentNode?.nodeName)
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+  });
+  // A page of nothing but links costs a bounded amount.
+  for (let node = walker.nextNode(); node && ranges.length < 500; node = walker.nextNode()) {
+    for (const match of node.nodeValue.matchAll(TERMINAL_LINK)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      ranges.push(range);
+    }
+  }
+  if (ranges.length) CSS.highlights.set('awrit-terminal-link', new Highlight(...ranges));
+  else CSS.highlights.delete('awrit-terminal-link');
+};
+let markPending = null;
+const markSoon = () => {
+  if (markPending) return;
+  markPending = setTimeout(() => { markPending = null; markTerminalLinks(); }, 400);
+};
+window.addEventListener('DOMContentLoaded', () => {
+  const style = document.createElement('style');
+  style.textContent = '::highlight(awrit-terminal-link) { color: #58a6ff; text-decoration: underline; }';
+  document.head?.append(style);
+  markTerminalLinks();
+  new MutationObserver(markSoon).observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+document.addEventListener('click', (event) => {
+  if (!event.isTrusted || event.button !== 0) return;
+  const caret = document.caretRangeFromPoint(event.clientX, event.clientY);
+  const node = caret?.startContainer;
+  if (!node || node.nodeType !== Node.TEXT_NODE) return;
+  // The caret falls between letters: the one clicked is just before or just after it.
+  const link = terminalLinkAt(node.nodeValue, caret.startOffset) ?? terminalLinkAt(node.nodeValue, caret.startOffset - 1);
+  if (!link) return;
+  event.preventDefault();
+  event.stopPropagation();
+  ipcRenderer.send('awrit:open-terminal-link', link);
+}, true);
+
 // The page can post this message itself, so it is honored only while the user's
 // own click or key is active: the same rule browsers apply to writeText.
 window.addEventListener('message', (event) => {
