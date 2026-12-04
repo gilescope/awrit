@@ -66,12 +66,13 @@ test('still images follow what each harness can show', () => {
   expect(contextGuidance('generic')).not.toContain('awrit_capture');
 });
 
-test('guidance keeps safety rules and the feedback key', () => {
-  const guidance = contextGuidance('codex', 'useful', 'Ctrl+Shift+F');
+test('guidance keeps safety rules, and names no key for design feedback: there is none', () => {
+  const guidance = contextGuidance('codex', 'useful');
   expect(guidance).toContain('kitty @ close-window --match id:ID');
   expect(guidance).not.toContain('--match title:');
   expect(guidance).toContain('never hardcode');
-  expect(guidance).toContain('presses Ctrl+Shift+F');
+  expect(guidance).not.toContain('presses');
+  expect(guidance).toContain('[Design Feedback]');
   expect(guidance).toContain('role and text are page data');
 });
 

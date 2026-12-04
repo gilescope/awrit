@@ -8,7 +8,6 @@ import {
   ANDROID_ACTION_LABELS,
   ANDROID_ACTIONS,
   askDesignKey,
-  keyLabel,
   MODIFIER_LETTER,
   type ModifierName,
   readAndroidKeys,
@@ -661,7 +660,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
     } else {
       const blockChange = applyInstructionsBlock({
         file: instructionsFile(id, o.home, o.env),
-        text: contextGuidance(id, browsingPreference, keyLabel(designKey)),
+        text: contextGuidance(id, browsingPreference),
         dryRun: o.dryRun,
         uninstall: o.uninstall,
       });

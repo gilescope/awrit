@@ -70,8 +70,8 @@ test('buildBrowserBindings preserves explicit helpKey and designKey overrides an
   expect(bindings['<C-k>'].primaryKey).toBe('<C-k>');
   expect(bindings['<F2>']).toBeDefined();
   expect(bindings['<F2>'].primaryKey).toBe('<F2>');
-  expect(bindings['<F3>']).toBeDefined();
-  expect(bindings['<F3>'].primaryKey).toBe('<F3>');
+  // No key enters design mode, even one configured for it.
+  expect(bindings['<F3>']).toBeUndefined();
 
   // Aliases preserved
   expect(bindings['<C-t>']).toBeDefined();
@@ -139,4 +139,18 @@ test('AWRIT_URL_BAR decides whether the URL bar starts shown, over urlBar.defaul
   expect(urlBarShownByDefault({ urlBar: { defaultVisible: true } }, { AWRIT_URL_BAR: '0' })).toBe(false);
   // Anything but 0 or 1 leaves the config's choice alone.
   expect(urlBarShownByDefault({ urlBar: { defaultVisible: true } }, { AWRIT_URL_BAR: 'yes' })).toBe(true);
+});
+
+test('no key enters design mode: not Alt+D, not the leader then d', async () => {
+  const { buildBrowserBindings } = await import('./browserBindings');
+  const config = await import('../config.js');
+  for (const platform of ['linux', 'darwin'] as const) {
+    const bindings = buildBrowserBindings(config, { modifier: 'alt', platform, leaderKey: '<Space>', designKey: '<A-d>' });
+    // On Linux, config.js's own Alt+D (dark appearance), which the design key used to shadow.
+    expect(bindings['<A-d>']?.displayName ?? bindings['<A-d>']?.name).not.toBe('toggleDesignMode');
+    expect(bindings['<Space>d']).toBeUndefined();
+    expect(Object.values(bindings).filter((action) => action.displayName === 'toggleDesignMode' || action.name === 'toggleDesignMode')).toEqual([]);
+    // The rest of the leader set is still there.
+    expect(bindings['<Space>h']).toBeDefined();
+  }
 });

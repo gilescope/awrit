@@ -1,7 +1,6 @@
 import {
   MODIFIER_LETTER,
   type ModifierName,
-  readDesignKey,
   readBindingRemaps,
   readLeaderKey,
   readModifier,
@@ -89,16 +88,8 @@ export function buildBrowserBindings(
     };
   }
 
-  const designToggleKey = config.urlBar?.designToggleKey || options.designKey || readDesignKey();
-  bindings[designToggleKey] = function toggleDesignMode({
-    view,
-  }: {
-    isMac?: boolean;
-    view?: WindowView;
-  }) {
-    view?.toggleDesignMode();
-    return undefined;
-  };
+  // Design mode has no key: a stray Alt+D, or the leader then d, dropped me into it mid-typing,
+  // and I never meant to use it. Escape or its Return button still leaves it.
 
   const chosenMod = options.modifier ?? readModifier();
   const M = MODIFIER_LETTER[chosenMod] ?? 'A';
@@ -166,7 +157,7 @@ export function buildBrowserBindings(
 
   // Leader shortcuts: press the leader key, then one letter.
   const leader = options.leaderKey ?? readLeaderKey();
-  if (leader !== designToggleKey) {
+  {
     const tabs = (view?: WindowView) => view?.terminal?.actions;
     const leaderActions: Record<string, KeyBindingAction> = {
       t: function newTab({ view }) {
@@ -188,10 +179,6 @@ export function buildBrowserBindings(
       },
       r: function refreshPage({ view }) {
         view?.reload();
-        return true;
-      },
-      d: function toggleDesignMode({ view }) {
-        view?.toggleDesignMode();
         return true;
       },
       h: function toggleKeyHelp({ view }) {
@@ -225,7 +212,6 @@ export function buildBrowserBindings(
   const primaryKeys = [
     toggleKey,
     currentPlatform === 'darwin' ? '<M-r>' : '<C-r>',
-    designToggleKey,
     helpToggleKey,
     `<${M}-o>`,
     `<${M}-t>`,

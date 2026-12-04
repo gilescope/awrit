@@ -93,7 +93,8 @@ describe('setupAll', () => {
     const summary = formatSetupSummary(receipt);
     expect(summary).toContain('Super/Cmd+H opens Help');
     expect(summary).toContain('Super/Cmd+T');
-    expect(summary).toContain('Super/Cmd+D');
+    // Design mode has no key, so the reference lists none.
+    expect(summary).not.toContain('Super/Cmd+D');
     expect(summary).toContain('1–9');
     expect(summary).not.toContain('Unknown Action');
   });
@@ -126,7 +127,7 @@ describe('setupAll', () => {
     const saved = JSON.parse(readFileSync(settingsFile, 'utf8'));
     expect(saved.modifier).toBe('ctrl');
     expect(saved.designKey).toBe('<C-d>');
-    expect(readFileSync(path.join(home, '.codex/AGENTS.md'), 'utf8')).toContain('presses Ctrl+D');
+    expect(readFileSync(path.join(home, '.codex/AGENTS.md'), 'utf8')).not.toContain('presses Ctrl+D');
   });
   test('browser remaps persist, survive rerun, and do not write during dry-run', async () => {
     const { home, base } = fixture();
