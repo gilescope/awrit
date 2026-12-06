@@ -56,6 +56,7 @@ import { initSessionWorkspace } from './session/workspace';
 import { readCodeSource, readCodeSnapshot } from './design/codeSource';
 import { getDisplayScale, scaleOverride } from './dpi';
 import { profileRequest, wrongAccountPage } from './profileSwitch';
+import { terminalLinkRequest } from './terminalLinks';
 import { features } from './features';
 import { createCursorUpdater } from './tty/cursor';
 
@@ -1621,6 +1622,13 @@ export async function createWindowWithToolbar(
       }
     };
 
+    // A tab:// or session:// link clicked in the page: the terminal opens it (terminalLinks.ts).
+    const onOpenTerminalLink = (event: IpcMainEvent, uri: unknown) => {
+      if (event.sender !== content.webContents || typeof uri !== 'string') return;
+      const request = terminalLinkRequest(uri);
+      if (request) view.terminal?.output.write(request);
+    };
+
     const onRetry = (event: IpcMainEvent) => {
       if (event.sender !== content.webContents) return;
       view.reload();
@@ -1856,6 +1864,7 @@ export async function createWindowWithToolbar(
       if (event.sender === content.webContents) borrowedTabs.giveBack(content.webContents);
     });
     listen('awrit:retry', onRetry);
+    listen('awrit:open-terminal-link', onOpenTerminalLink);
     listen('awrit:input-focus', onInputFocus);
     listen('awrit:exit-design-mode', onExitDesignMode);
     listen('awrit:enter-design-mode', onEnterDesignMode);
