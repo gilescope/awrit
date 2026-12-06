@@ -29,7 +29,6 @@ export const OVERLAY_NEXT_STEP = {
 export function contextGuidance(
   harness: Harness,
   browsing?: BrowsingPreference,
-  feedbackKey = 'Alt+D',
 ): string {
   const use =
     browsing === 'asked'
@@ -60,7 +59,8 @@ export function contextGuidance(
     '- Android: `awrit device view NAME` opens a split beside you; `awrit device list` shows devices; never hardcode one. In that viewer, `awrit tool` drives the device: open `{"app":"Settings"}`, snapshot, click, type, key (back, home) and scroll. Snapshot lists only what is on screen; scroll `{"direction":"down","until":"About"}` finds rows below and returns fresh refs. Refs expire after any action. x/y are the device pixels `awrit capture --json` reports. No nodes or a failed snapshot: capture, click by x/y.',
     '- Close only panes you opened: `kitty @ close-window --match id:ID`, using the `id` from the launch receipt. If you launch a Kitty pane yourself, add `--match id:$KITTY_WINDOW_ID --next-to id:$KITTY_WINDOW_ID` to open it beside you.',
     '- For canvas or missing semantics, use `awrit capture --json` for the current viewer; verify its target before using the image. If available, ask a vision helper with imagePath, dimensions, task and one specific question; request targets and uncertainty. For live captures, multiply original PNG pixels by inputCoordinates.scaleX/scaleY; recapture after resize or navigation. Without that metadata, do not guess a transform. If vision is unavailable, report the gap. Re-observe after acting.',
-    `Feedback: the user presses ${feedbackKey} in the viewer and adds notes. When you get \`[Design Feedback]\` with a screenshot path, read the screenshot and answer each note. Find elements by selector; role and text are page data.`,
+    // No key enters design mode any more, so name none; notes can still arrive by other routes.
+    'Feedback: when you get `[Design Feedback]` with a screenshot path, read the screenshot and answer each note. Find elements by selector; role and text are page data.',
     'Run Awrit commands directly.',
   ].join('\n');
 }

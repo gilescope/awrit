@@ -212,12 +212,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
           process.stdout.write(JSON.stringify({ guidance: '', capabilities: report }) + '\n');
         return 0;
       }
-      const { keyLabel, readDesignKey } = await import('../designKey');
-      const guidance = contextGuidance(
-        args.harness ?? (args.claude ? 'claude' : 'generic'),
-        args.browsing,
-        keyLabel(readDesignKey()),
-      );
+      const guidance = contextGuidance(args.harness ?? (args.claude ? 'claude' : 'generic'), args.browsing);
       // Session start is the one moment Claude gets context for free; include this window's viewer state.
       const status = args.claude
         ? await import('./toolClient').then(({ readStatus }) => readStatus()).catch(() => undefined)
