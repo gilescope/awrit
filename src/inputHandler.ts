@@ -423,12 +423,18 @@ export function createInputHandler(
         const { toolbarNode, contentNode, layoutContainer } = view;
         const dpr = layoutContainer.devicePixelRatio;
 
+        // The find bar keeps the keyboard, but the page under it still scrolls.
+        const wheelToPage =
+          kind.startsWith('scroll') &&
+          view.findVisible &&
+          !(view.omniboxVisible || view.keyHelpVisible || view.designMode || view.permissionPending);
         // The top bar's strip takes the mouse there without taking the keyboard from the page.
         const target = mouseTarget({
           y: rawY,
           barHeight: (view.topBarHeight ?? 0) * dpr,
           toolbarModal: isToolbarActive,
           popupOpen: !!view.popup,
+          wheelToPage,
         });
         const targetWindow =
           target === 'toolbar' ? view.toolbar : target === 'popup' && view.popup ? view.popup.window : view.content;
@@ -438,7 +444,8 @@ export function createInputHandler(
         // nor the top bar's strip, which must leave the keyboard with the page.
         if (
           view.focusedContent !== targetContents &&
-          (target === 'content' || isToolbarActive)
+          (target === 'content' || isToolbarActive) &&
+          !wheelToPage
         ) {
           targetContents.focus();
           view.focusedContent = targetContents;
