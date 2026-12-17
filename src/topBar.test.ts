@@ -39,6 +39,14 @@ describe('mouseTarget', () => {
     );
   });
 
+  test('with only the find bar open, the wheel still scrolls the page (or its popup)', () => {
+    expect(mouseTarget({ y: 900, barHeight: bar, toolbarModal: true, wheelToPage: true })).toBe('content');
+    expect(mouseTarget({ y: 10, barHeight: bar, toolbarModal: true, wheelToPage: true })).toBe('toolbar');
+    expect(
+      mouseTarget({ y: 900, barHeight: bar, toolbarModal: true, wheelToPage: true, popupOpen: true }),
+    ).toBe('popup');
+  });
+
   test('an open popup takes the page, and leaves the strip to the toolbar', () => {
     expect(mouseTarget({ y: 10, barHeight: bar, popupOpen: true })).toBe('toolbar');
     expect(mouseTarget({ y: 56, barHeight: bar, popupOpen: true })).toBe('popup');
