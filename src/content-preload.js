@@ -212,6 +212,34 @@ try {
   // We want to remain secure and not fallback to dangerous patterns.
 }
 
+// A security advisory and the issue tracking it link to each other (advisoryPair.ts holds
+// the rules). Polled: GitHub changes page without a load, and the title arrives late.
+let pairShown = null;
+let pairedFor = '';
+const showAdvisoryPair = async () => {
+  if (!process.isMainFrame || location.host !== 'github.com') return;
+  const key = `${location.href}\n${document.title}`;
+  if (key === pairedFor) return;
+  pairedFor = key;
+  const url = await ipcRenderer.invoke('awrit:advisory-pair', location.href, document.title).catch(() => null);
+  if (pairedFor !== key) return;
+  pairShown?.remove();
+  pairShown = null;
+  if (typeof url !== 'string' || !url.startsWith('https://github.com/')) return;
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
+  const root = host.attachShadow({ mode: 'closed' });
+  const link = document.createElement('a');
+  link.href = url;
+  link.textContent = url.includes('/security/advisories/') ? '⇄ Advisory' : '⇄ Tracking issue';
+  link.style.cssText = 'display:block;padding:8px 14px;border-radius:8px;background:#1a7fc1;'
+    + 'color:#fff;font:600 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px #0008';
+  root.append(link);
+  document.documentElement.append(host);
+  pairShown = host;
+};
+setInterval(showAdvisoryPair, 1000);
+
 // Input focus detection — must run regardless of contextBridge success
 // so vim keybinds are disabled when typing in input fields.
 let lastFocused = false;

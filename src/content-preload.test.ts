@@ -134,3 +134,65 @@ test('the focused-input state is repeated, not only sent when it changes', () =>
   const focus = sent.filter(([channel]) => channel === 'awrit:input-focus');
   expect(focus).toEqual([['awrit:input-focus', true], ['awrit:input-focus', true]]);
 });
+
+test('a GitHub page asks once for its advisory pair and shows a link to it', async () => {
+  const invoked: unknown[][] = [];
+  const ticks: (() => void)[] = [];
+  const appended: any[] = [];
+  const element = (tag: string): any => {
+    const el: any = { tag, style: {}, children: [] as any[], remove: () => {} };
+    el.append = (...kids: any[]) => el.children.push(...kids);
+    el.attachShadow = () => el;
+    return el;
+  };
+  const document: any = {
+    addEventListener: () => {},
+    title: 'GHSA-x — node — y · Issue #1 · acme/sec-tracker',
+    createElement: element,
+    documentElement: { append: (el: any) => appended.push(el) },
+  };
+  const location = { host: 'github.com', href: 'https://github.com/acme/sec-tracker/issues/1' };
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: {
+        send: () => {},
+        on: () => {},
+        invoke: async (...args: unknown[]) => {
+          invoked.push(args);
+          return 'https://github.com/acme/node/security/advisories/GHSA-x';
+        },
+      },
+      webFrame: { executeJavaScriptInIsolatedWorld: () => Promise.resolve() },
+    }),
+    window: { addEventListener: () => {} },
+    document, location, process: { isMainFrame: true },
+    setInterval: (callback: () => void) => { ticks.push(callback); return 0; },
+  });
+  for (const tick of ticks) tick();
+  for (const tick of ticks) tick();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(invoked).toEqual([['awrit:advisory-pair', location.href, document.title]]);
+  const link = appended[0]?.children[0];
+  expect(link?.href).toBe('https://github.com/acme/node/security/advisories/GHSA-x');
+  expect(link?.textContent).toContain('Advisory');
+});
+
+test('a page off GitHub never asks for an advisory pair', () => {
+  const invoked: unknown[][] = [];
+  const ticks: (() => void)[] = [];
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: { send: () => {}, on: () => {}, invoke: async (...a: unknown[]) => invoked.push(a) },
+      webFrame: { executeJavaScriptInIsolatedWorld: () => Promise.resolve() },
+    }),
+    window: { addEventListener: () => {} },
+    document: { addEventListener: () => {}, title: 'x', documentElement: null },
+    location: { host: 'github.com.evil.example', href: 'https://github.com.evil.example/a/b/issues/1' },
+    process: { isMainFrame: true },
+    setInterval: (callback: () => void) => { ticks.push(callback); return 0; },
+  });
+  for (const tick of ticks) tick();
+  expect(invoked).toEqual([]);
+});

@@ -57,6 +57,7 @@ import { readCodeSource, readCodeSnapshot } from './design/codeSource';
 import { getDisplayScale, scaleOverride } from './dpi';
 import { profileRequest, wrongAccountPage } from './profileSwitch';
 import { terminalLinkRequest } from './terminalLinks';
+import { registerAdvisoryPair } from './advisoryPair';
 import { features } from './features';
 import { createCursorUpdater } from './tty/cursor';
 
@@ -400,6 +401,7 @@ export async function createWindowWithToolbar(
         ? setupFolderPicker(content.webContents, (options) => dialog.showOpenDialog(options))
         : () => {};
     onFailure(stopFolderPicker);
+    registerAdvisoryPair();
 
     const destructors: Array<() => void> = [];
     onFailure(() => {
