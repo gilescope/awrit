@@ -29,8 +29,10 @@ export function mouseTarget(at: {
   /** The address palette, find bar, help or a permission prompt owns the whole pane. */
   toolbarModal?: boolean;
   popupOpen?: boolean;
+  /** A wheel event while only the find bar is open: reading on while searching. */
+  wheelToPage?: boolean;
 }): 'toolbar' | 'popup' | 'content' {
-  if (at.toolbarModal) return 'toolbar';
+  if (at.toolbarModal && !at.wheelToPage) return 'toolbar';
   // A popup is drawn inside the page, so the strip stays free: it is the way out of one.
   if (at.y < at.barHeight) return 'toolbar';
   return at.popupOpen ? 'popup' : 'content';
