@@ -217,6 +217,7 @@ try {
 // page's frames, so every match is marked here; Chromium still selects and scrolls to
 // the current one. The main process sends the query, and '' when the find bar closes.
 const MAX_FIND_MARKS = 5000;
+let findMatchCase = false;
 let findQuery = '';
 const markFindMatches = () => {
   if (!globalThis.CSS?.highlights) return;
@@ -224,11 +225,12 @@ const markFindMatches = () => {
     CSS.highlights.delete('awrit-find');
     return;
   }
-  const needle = findQuery.toLowerCase();
+  const fold = (t) => (findMatchCase ? t : t.toLowerCase());
+  const needle = fold(findQuery);
   const ranges = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node && ranges.length < MAX_FIND_MARKS; node = walker.nextNode()) {
-    const text = node.nodeValue.toLowerCase();
+    const text = fold(node.nodeValue);
     // Lower-casing changed the length (rare letters such as İ): offsets would be wrong.
     if (text.length !== node.nodeValue.length) continue;
     for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
@@ -241,11 +243,13 @@ const markFindMatches = () => {
   CSS.highlights.set('awrit-find', new Highlight(...ranges));
 };
 let findMarkPending = null;
-ipcRenderer.on('awrit:find-highlight', (_event, text) => {
+ipcRenderer.on('awrit:find-highlight', (_event, text, matchCase) => {
   const query = typeof text === 'string' ? text : '';
+  const exact = matchCase === true;
   // Enter and Shift+Enter resend the same query; the marks already stand.
-  if (query === findQuery) return;
+  if (query === findQuery && exact === findMatchCase) return;
   findQuery = query;
+  findMatchCase = exact;
   markFindMatches();
 });
 // Pages that fill in later (infinite scroll, late renders) gain marks too.

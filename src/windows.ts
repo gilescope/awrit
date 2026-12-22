@@ -2208,7 +2208,7 @@ function setupToolbarIPC(
   ensureGlobalIPCHandlers();
   // The page marks every match itself (content-preload.js); Chromium moves between them.
   findInPageHandlers.set(toolbarContents.id, (text, options) => {
-    contentContents.send('awrit:find-highlight', text);
+    contentContents.send('awrit:find-highlight', text, options?.matchCase === true);
     return contentContents.findInPage(text, options);
   });
   stopFindInPageHandlers.set(toolbarContents.id, () => {
