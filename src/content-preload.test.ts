@@ -196,3 +196,46 @@ test('a page off GitHub never asks for an advisory pair', () => {
   for (const tick of ticks) tick();
   expect(invoked).toEqual([]);
 });
+
+test('a find marks every match, any case, and clearing it removes the marks', () => {
+  const handlers = new Map<string, (event: unknown, text: string) => void>();
+  const highlights = new Map<string, any>();
+  const nodes = [{ nodeValue: 'a foo b FOO' }, { nodeValue: 'nothing' }, { nodeValue: 'Foo' }];
+  const document: any = {
+    addEventListener: () => {},
+    documentElement: null,
+    body: {},
+    createRange: () => {
+      const range: any = {};
+      range.setStart = (node: any, offset: number) => Object.assign(range, { node, start: offset });
+      range.setEnd = (_node: any, offset: number) => Object.assign(range, { end: offset });
+      return range;
+    },
+    createTreeWalker: () => {
+      let i = -1;
+      return { nextNode: () => nodes[++i] ?? null };
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(import.meta.dir, 'content-preload.js'), 'utf8'), {
+    require: () => ({
+      contextBridge: { exposeInMainWorld: () => {} },
+      ipcRenderer: { send: () => {}, on: (name: string, handler: any) => handlers.set(name, handler) },
+      webFrame: { executeJavaScriptInIsolatedWorld: () => Promise.resolve() },
+    }),
+    window: { addEventListener: () => {} },
+    document,
+    process: { isMainFrame: true },
+    setInterval: () => 0,
+    NodeFilter: { SHOW_TEXT: 4 },
+    CSS: { highlights },
+    Highlight: class {
+      ranges: unknown[];
+      constructor(...ranges: unknown[]) { this.ranges = ranges; }
+    },
+  });
+  handlers.get('awrit:find-highlight')?.(null, 'foo');
+  const marks = highlights.get('awrit-find')?.ranges.map((r: any) => [r.node.nodeValue, r.start, r.end]);
+  expect(marks).toEqual([['a foo b FOO', 2, 5], ['a foo b FOO', 8, 11], ['Foo', 0, 3]]);
+  handlers.get('awrit:find-highlight')?.(null, '');
+  expect(highlights.has('awrit-find')).toBe(false);
+});

@@ -146,7 +146,8 @@ const markSoon = () => {
 };
 window.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style');
-  style.textContent = '::highlight(awrit-terminal-link) { color: #58a6ff; text-decoration: underline; }';
+  style.textContent = '::highlight(awrit-terminal-link) { color: #58a6ff; text-decoration: underline; }'
+    + '::highlight(awrit-find) { background-color: #ffeb3b; color: #000; }';
   document.head?.append(style);
   markTerminalLinks();
   new MutationObserver(markSoon).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -211,6 +212,49 @@ try {
   // If contextBridge fails (e.g. isolation disabled), we do nothing.
   // We want to remain secure and not fallback to dangerous patterns.
 }
+
+// Find in page: Chromium's own marks for the other matches do not reach an offscreen
+// page's frames, so every match is marked here; Chromium still selects and scrolls to
+// the current one. The main process sends the query, and '' when the find bar closes.
+const MAX_FIND_MARKS = 5000;
+let findQuery = '';
+const markFindMatches = () => {
+  if (!globalThis.CSS?.highlights) return;
+  if (!findQuery || !document.body) {
+    CSS.highlights.delete('awrit-find');
+    return;
+  }
+  const needle = findQuery.toLowerCase();
+  const ranges = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node && ranges.length < MAX_FIND_MARKS; node = walker.nextNode()) {
+    const text = node.nodeValue.toLowerCase();
+    // Lower-casing changed the length (rare letters such as İ): offsets would be wrong.
+    if (text.length !== node.nodeValue.length) continue;
+    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + needle.length);
+      ranges.push(range);
+    }
+  }
+  CSS.highlights.set('awrit-find', new Highlight(...ranges));
+};
+let findMarkPending = null;
+ipcRenderer.on('awrit:find-highlight', (_event, text) => {
+  const query = typeof text === 'string' ? text : '';
+  // Enter and Shift+Enter resend the same query; the marks already stand.
+  if (query === findQuery) return;
+  findQuery = query;
+  markFindMatches();
+});
+// Pages that fill in later (infinite scroll, late renders) gain marks too.
+window.addEventListener('DOMContentLoaded', () => {
+  new MutationObserver(() => {
+    if (!findQuery || findMarkPending) return;
+    findMarkPending = setTimeout(() => { findMarkPending = null; markFindMatches(); }, 400);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+});
 
 // A security advisory and the issue tracking it link to each other (advisoryPair.ts holds
 // the rules). Polled: GitHub changes page without a load, and the title arrives late.

@@ -23,19 +23,20 @@ function createView(omniboxVisible: boolean) {
   const transitions = new Function('loadToolbarContent', 'getAllKeyBindings', 'setTimeout', 'options',
     `return ({${methods.join('\n')}});`)(() => {}, () => [], () => {}, {});
   const stopFindInPage = mock(() => {});
+  const pageSend = mock((..._args: unknown[]) => {});
   const view = {
     ...transitions,
     omniboxVisible,
     keyHelpVisible: !omniboxVisible,
     findVisible: false,
     permissionPending: false,
-    content: { webContents: { invalidate: () => {}, stopFindInPage }, focusOnWebView: () => {}, focus: () => { focused = 'page'; } },
+    content: { webContents: { invalidate: () => {}, stopFindInPage, send: pageSend }, focusOnWebView: () => {}, focus: () => { focused = 'page'; } },
     toolbar: {
       webContents: toolbarContents,
       focusOnWebView: mock(() => {}), focus: () => { focused = 'toolbar'; }, setIgnoreMouseEvents: mock((_ignore: boolean) => {}),
     },
   };
-  return { view, sent, stopFindInPage, focused: () => focused };
+  return { view, sent, stopFindInPage, pageSend, focused: () => focused };
 }
 
 test('opening shortcut help closes the address bar before showing help', () => {
@@ -75,7 +76,7 @@ test('closing the address bar leaves input with a pending permission prompt', ()
 });
 
 test.each(['toggleFind', 'toggleOmnibox', 'toggleKeyHelp'] as const)('%s clears page highlights when closing Find', (action) => {
-  const { view, sent, stopFindInPage, focused } = createView(false);
+  const { view, sent, stopFindInPage, pageSend, focused } = createView(false);
   view.keyHelpVisible = false;
   view.toggleFind();
   expect(stopFindInPage).not.toHaveBeenCalled();
@@ -85,6 +86,7 @@ test.each(['toggleFind', 'toggleOmnibox', 'toggleKeyHelp'] as const)('%s clears 
   expect(view.findVisible).toBe(false);
   expect(stopFindInPage).toHaveBeenCalledTimes(1);
   expect(stopFindInPage).toHaveBeenCalledWith('clearSelection');
+  expect(pageSend).toHaveBeenCalledWith('awrit:find-highlight', '');
   expect(sent[0]).toEqual(['toolbar:toggle-find', false]);
   expect(focused()).toBe(action === 'toggleFind' ? 'page' : 'toolbar');
 });
@@ -93,7 +95,7 @@ test('clearing the Find query clears highlights without moving focus', () => {
   const start = source.indexOf('  stopFindInPageHandlers.set(toolbarContents.id,');
   const end = source.indexOf('\n\n  return', start);
   const handlers = new Map<number, () => void>();
-  const contentContents = { stopFindInPage: mock(() => {}) };
+  const contentContents = { stopFindInPage: mock(() => {}), send: mock((..._args: unknown[]) => {}) };
   const toolbarContents = { id: 1 };
   const view = { focusedContent: toolbarContents, content: { focusOnWebView: mock(() => {}) } };
   new Function('stopFindInPageHandlers', 'toolbarContents', 'contentContents', 'view', source.slice(start, end))(
@@ -104,6 +106,7 @@ test('clearing the Find query clears highlights without moving focus', () => {
   if (!clearQuery) throw new Error('Missing Find cleanup handler');
   clearQuery();
   expect(contentContents.stopFindInPage).toHaveBeenCalledWith('clearSelection');
+  expect(contentContents.send).toHaveBeenCalledWith('awrit:find-highlight', '');
   expect(view.content.focusOnWebView).not.toHaveBeenCalled();
   expect(view.focusedContent).toBe(toolbarContents);
 });

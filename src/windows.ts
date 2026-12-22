@@ -1226,6 +1226,7 @@ export async function createWindowWithToolbar(
           this.omniboxVisible = false;
           loadToolbarContent();
         } else {
+          this.content.webContents.send('awrit:find-highlight', '');
           this.content.webContents.stopFindInPage('clearSelection');
         }
 
@@ -2205,10 +2206,13 @@ function setupToolbarIPC(
 
   // Register per-window handlers in the routing Maps
   ensureGlobalIPCHandlers();
-  findInPageHandlers.set(toolbarContents.id, (text, options) =>
-    contentContents.findInPage(text, options),
-  );
+  // The page marks every match itself (content-preload.js); Chromium moves between them.
+  findInPageHandlers.set(toolbarContents.id, (text, options) => {
+    contentContents.send('awrit:find-highlight', text);
+    return contentContents.findInPage(text, options);
+  });
   stopFindInPageHandlers.set(toolbarContents.id, () => {
+    contentContents.send('awrit:find-highlight', '');
     contentContents.stopFindInPage('clearSelection');
   });
 
