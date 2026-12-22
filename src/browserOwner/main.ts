@@ -79,12 +79,19 @@ let agentServer: IpcServer | undefined;
 let remoteOwnerServer: import('../remote/owner').RunningOwner | undefined;
 const agentPanes = new Map<string, AgentPane>();
 let stopping = false;
+const SHUTDOWN_DEADLINE_MS = 5_000;
 let readyToQuit = false;
 // Kept up for a while after the last viewer closes so the next one opens without browser startup.
 const panes = new PaneRegistry(() => void shutdown(), 10 * 60_000);
 async function shutdown() {
   if (stopping) return;
   stopping = true;
+  // A step below that never settles would leave this owner running and deaf to further
+  // signals; viewers from a newer build would then find an incompatible owner forever.
+  setTimeout(() => {
+    console.error(`Owner shutdown took over ${SHUTDOWN_DEADLINE_MS} ms; exiting`);
+    app.exit(0);
+  }, SHUTDOWN_DEADLINE_MS).unref();
   if (typeof remoteOwnerServer !== 'undefined') {
     try {
       await remoteOwnerServer.stop();
