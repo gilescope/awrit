@@ -48,3 +48,25 @@ test('key sequences cannot continue in a different pane', () => {
   first.dispose();
   second.dispose();
 });
+
+test('a key sequence typed into a field is text, not a shortcut', () => {
+  let invoked = 0;
+  loadKeyBindings({
+    keybindings: {
+      '<Space>t': () => {
+        invoked++;
+        return true;
+      },
+    },
+  });
+  const handler = createKeyBindingHandler();
+  const typing = { inputFocused: true } as Parameters<typeof handler.handleEvent>[1];
+  expect(handler.handleEvent(key('space'), typing)).toBe(false);
+  expect(handler.handleEvent(key('t'), typing)).toBe(false);
+  expect(invoked).toBe(0);
+  const idle = { inputFocused: false } as Parameters<typeof handler.handleEvent>[1];
+  expect(handler.handleEvent(key('space'), idle)).toBe(true);
+  expect(handler.handleEvent(key('t'), idle)).toBe(true);
+  expect(invoked).toBe(1);
+  handler.dispose();
+});
