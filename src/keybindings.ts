@@ -365,26 +365,24 @@ export function createKeyBindingHandler() {
       return 'prefix';
     };
 
-    const result = checkMatch(currentSequence);
+    let result = checkMatch(currentSequence);
+    if (result === false && currentSequence.length > 1) {
+      // Mismatch in sequence, try starting a new sequence with the last key
+      currentSequence = [key];
+      result = checkMatch(currentSequence);
+    }
 
     if (result === 'prefix') {
       // When no input is focused and no overlay is active, swallow prefix keys
       // so multi-key sequences like 'gg' don't leak keystrokes to the page.
-      const isIdle = view !== undefined && !view.inputFocused;
-      const isOverlayActive =
-        view?.omniboxVisible || view?.findVisible || view?.keyHelpVisible || view?.designMode;
-
-      if (isIdle && !isOverlayActive) {
-        return true;
-      }
+      const typing =
+        view?.inputFocused || view?.omniboxVisible || view?.findVisible ||
+        view?.keyHelpVisible || view?.designMode;
+      if (view !== undefined && !typing) return true;
+      // Typed as text, so it starts nothing: with Space as the leader, typing " t" in a
+      // field opened a new tab and " w" closed this one.
+      if (typing) reset();
       return false;
-    }
-
-    if (result === false && currentSequence.length > 1) {
-      // Mismatch in sequence, try starting a new sequence with the last key
-      currentSequence = [key];
-      const retryResult = checkMatch(currentSequence);
-      return retryResult === true;
     }
 
     return result === true;
