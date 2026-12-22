@@ -77,6 +77,7 @@ export function Toolbar() {
 
   const [findVisible, setFindVisible] = createSignal(false);
   const [findText, setFindText] = createSignal('');
+  const [findMatchCase, setFindMatchCase] = createSignal(false);
   const [activeMatch, setActiveMatch] = createSignal(0);
   // null until the page answers the current search.
   const [totalMatches, setTotalMatches] = createSignal<number | null>(null);
@@ -242,7 +243,7 @@ export function Toolbar() {
 
   const performSearch = (text: string, options?: any) => {
     if (!text) return;
-    window.ipc.findInPage(text, options);
+    window.ipc.findInPage(text, { ...options, matchCase: findMatchCase() });
   };
 
   const debouncedFindInPage = debounce(250, (text: string) => {
@@ -581,6 +582,24 @@ export function Toolbar() {
                   <Icon name="chevron-down" class="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              <label
+                class="flex items-center gap-1 px-1 text-[11px] text-[var(--text-muted)] hover:text-white cursor-pointer select-none"
+                title="Match case"
+              >
+                <input
+                  type="checkbox"
+                  class="accent-[#1a7fc1] cursor-pointer"
+                  checked={findMatchCase()}
+                  onChange={(e) => {
+                    setFindMatchCase(e.currentTarget.checked);
+                    debouncedFindInPage.cancel();
+                    performSearch(findText());
+                    findInputRef?.focus();
+                  }}
+                />
+                Aa
+              </label>
 
               <div class="w-px h-3.5 bg-white/10 mx-0.5" aria-hidden="true" />
 

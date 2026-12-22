@@ -236,6 +236,10 @@ test('a find marks every match, any case, and clearing it removes the marks', ()
   handlers.get('awrit:find-highlight')?.(null, 'foo');
   const marks = highlights.get('awrit-find')?.ranges.map((r: any) => [r.node.nodeValue, r.start, r.end]);
   expect(marks).toEqual([['a foo b FOO', 2, 5], ['a foo b FOO', 8, 11], ['Foo', 0, 3]]);
+  // Match case: the same text, now only where the case agrees.
+  (handlers.get('awrit:find-highlight') as any)?.(null, 'foo', true);
+  const exact = highlights.get('awrit-find')?.ranges.map((r: any) => [r.node.nodeValue, r.start, r.end]);
+  expect(exact).toEqual([['a foo b FOO', 2, 5]]);
   handlers.get('awrit:find-highlight')?.(null, '');
   expect(highlights.has('awrit-find')).toBe(false);
 });
